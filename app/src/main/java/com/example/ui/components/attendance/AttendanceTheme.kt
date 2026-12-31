@@ -30,8 +30,6 @@ import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsLiquidGlass
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -95,7 +93,6 @@ fun rememberAttendancePalette(): AttendancePalette {
 
 @Composable
 fun Modifier.attendanceCardSurface(
-    backdrop: Backdrop?,
     cornerRadius: Dp = 22.dp,
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
@@ -107,13 +104,12 @@ fun Modifier.attendanceCardSurface(
             com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
         )
     return when {
-        MaterialLookPreference.enabled -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
+        MaterialLookPreference.enabled -> this.material3SoftBlurCard(shape = shape)
         !dashboardGlassOn -> this
             .clip(shape)
             .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
-        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(
-            backdrop = backdrop,
+        isGlassSupported() -> this.recordsLiquidGlass(
             shape = shape,
             area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
         )
@@ -127,7 +123,6 @@ fun Modifier.attendanceCardSurface(
 
 @Composable
 fun Modifier.attendanceHeaderPillSurface(
-    backdrop: Backdrop?,
     shape: Shape = RoundedCornerShape(percent = 50),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
@@ -139,7 +134,6 @@ fun Modifier.attendanceHeaderPillSurface(
         )
     return when {
         MaterialLookPreference.enabled -> this.material3SoftBlurSurface(
-            backdrop = backdrop,
             shape = shape,
             blurRadius = 20.dp,
             darkAlpha = 0.62f,
@@ -149,8 +143,7 @@ fun Modifier.attendanceHeaderPillSurface(
             .clip(shape)
             .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
-        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(
-            backdrop = backdrop,
+        isGlassSupported() -> this.recordsLiquidGlass(
             shape = shape,
             area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
         )
@@ -164,7 +157,6 @@ fun Modifier.attendanceHeaderPillSurface(
 
 @Composable
 fun Modifier.attendanceButtonSurface(
-    backdrop: LayerBackdrop?,
     shape: Shape = RoundedCornerShape(16.dp),
     isSelected: Boolean = false,
     accentColor: Color? = null,
@@ -200,7 +192,6 @@ fun Modifier.attendanceButtonSurface(
         when {
             isPrimary -> this
                 .material3SoftBlurSurface(
-                    backdrop = backdrop,
                     shape = cornerShape,
                     blurRadius = 16.dp,
                     darkAlpha = 0.22f,
@@ -216,7 +207,6 @@ fun Modifier.attendanceButtonSurface(
                 )
             isSelected -> this
                 .material3SoftBlurSurface(
-                    backdrop = backdrop,
                     shape = cornerShape,
                     blurRadius = 18.dp,
                     darkAlpha = 0.28f,
@@ -232,7 +222,6 @@ fun Modifier.attendanceButtonSurface(
                 )
             accentColor != null -> this
                 .material3SoftBlurSurface(
-                    backdrop = backdrop,
                     shape = cornerShape,
                     blurRadius = 18.dp,
                     darkAlpha = 0.44f,
@@ -247,15 +236,14 @@ fun Modifier.attendanceButtonSurface(
                     cornerShape
                 )
             else -> this.material3SoftBlurSurface(
-                backdrop = backdrop,
                 shape = cornerShape,
                 blurRadius = 18.dp,
                 darkAlpha = 0.58f,
                 lightAlpha = 0.70f
             )
         }
-    } else if (backdrop != null && isGlassSupported()) {
-        val glassBase = this.recordsLiquidGlass(backdrop = backdrop, shape = cornerShape)
+    } else if (isGlassSupported()) {
+        val glassBase = this.recordsLiquidGlass(shape = cornerShape)
         when {
             isPrimary -> glassBase
                 .background(
@@ -353,7 +341,6 @@ fun Modifier.attendanceButtonSurface(
 
 @Composable
 fun Modifier.attendanceIconCircleSurface(
-    backdrop: LayerBackdrop?,
     size: Dp = 36.dp,
     accentColor: Color? = null
 ): Modifier {
@@ -392,7 +379,6 @@ fun Modifier.attendanceIconCircleSurface(
     } else if (MaterialLookPreference.enabled) {
         sized
             .material3SoftBlurSurface(
-                backdrop = backdrop,
                 shape = CircleShape,
                 blurRadius = 16.dp,
                 darkAlpha = 0.46f,
@@ -405,10 +391,9 @@ fun Modifier.attendanceIconCircleSurface(
                         .border(0.75.dp, accentColor.copy(alpha = if (isDark) 0.38f else 0.30f), CircleShape)
                 } else Modifier
             )
-    } else if (backdrop != null && isGlassSupported()) {
+    } else if (isGlassSupported()) {
         sized
             .recordsLiquidGlass(
-                backdrop = backdrop,
                 shape = CircleShape,
                 area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
             )

@@ -138,7 +138,6 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.shape.CornerBasedShape
-import com.example.ui.components.backdrop.Backdrop
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -178,8 +177,6 @@ fun AgriHeader(
     onManualSync: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     hazeState: HazeState,
-    backdrop: Backdrop? = null,
-    profileBackdrop: Backdrop? = null,
     isScrolling: Boolean = false,
     scrollOffset: Float = 0f,
     modifier: Modifier = Modifier
@@ -236,8 +233,6 @@ fun AgriHeader(
     }
 
     val headerShape = RoundedCornerShape(percent = 50)
-    val resolvedProfileBackdrop = rememberPopupBackdrop(profileBackdrop ?: backdrop)
-    val resolvedProfileVendoredBackdrop = resolvedProfileBackdrop
 
     Box(
         modifier = modifier
@@ -417,7 +412,6 @@ fun AgriHeader(
                         onDismissRequest = { menuExpanded = false },
                         width = 270.dp,
                         panelShape = RoundedCornerShape(22.dp),
-                        backdrop = resolvedProfileVendoredBackdrop,
                         hazeState = hazeState,
                         triggerRecoil = searchProfileRecoil
                     ) {
@@ -495,9 +489,9 @@ fun AgriHeader(
                         .background(flatIslandBg, headerShape)
                         .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), headerShape)
                 }
-                backdrop != null && isGlassSupported() -> {
+                isGlassSupported() -> {
                     Modifier
-                        .liquidGlassNav(shape = headerShape, backdrop = backdrop)
+                        .liquidGlassNav(shape = headerShape)
                         .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
                 }
                 else -> {
@@ -684,7 +678,6 @@ fun AgriHeader(
                                     haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                     menuExpanded = true
                                 },
-                                backdrop = backdrop,
                                 modifier = Modifier
                                     .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
                                     .morphMenuTriggerRecoil(controller = profileRecoil)
@@ -696,7 +689,6 @@ fun AgriHeader(
                                 onDismissRequest = { menuExpanded = false },
                                 width = 270.dp,
                                 panelShape = RoundedCornerShape(22.dp),
-                                backdrop = resolvedProfileVendoredBackdrop,
                                 hazeState = hazeState,
                                 triggerRecoil = profileRecoil
                             ) {
@@ -782,8 +774,8 @@ fun AgriHeader(
                                 .clip(flatHeaderShape)
                                 .background(flatHeaderBg, flatHeaderShape)
                                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), flatHeaderShape)
-                        } else if (backdrop != null && isGlassSupported()) {
-                            Modifier.liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = backdrop)
+                        } else if (isGlassSupported()) {
+                            Modifier.liquidGlassNav(shape = RoundedCornerShape(percent = 50))
                         } else {
                             Modifier
                                 .clip(RoundedCornerShape(percent = 50))
@@ -965,7 +957,6 @@ fun AgriHeader(
                                         haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                         menuExpanded = true
                                     },
-                                    backdrop = backdrop,
                                     modifier = Modifier
                                         .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
                                         .morphMenuTriggerRecoil(controller = profileRecoil)
@@ -977,7 +968,6 @@ fun AgriHeader(
                                     onDismissRequest = { menuExpanded = false },
                                     width = 270.dp,
                                     panelShape = RoundedCornerShape(22.dp),
-                                    backdrop = resolvedProfileVendoredBackdrop,
                                     hazeState = hazeState,
                                     triggerRecoil = profileRecoil
                                 ) {
@@ -1435,7 +1425,6 @@ private fun HeaderProfileAvatar(
     currentUserEmail: String?,
     isDark: Boolean,
     onClick: () -> Unit,
-    backdrop: Backdrop? = null,
     isScrolling: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -1768,7 +1757,6 @@ fun Modifier.frostedLiquidGlassMenuItem(
  */
 @Composable
 fun Modifier.profileMenuLiquidGlass(
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     shape: CornerBasedShape = RoundedCornerShape(22.dp)
 ): Modifier {
@@ -1805,63 +1793,43 @@ fun Modifier.profileMenuLiquidGlass(
             )
     }
 
-    if (backdrop == null) {
-        val baseModifier = this.clip(shape)
-        val styledModifier = when (glassStyle) {
-            GlassStyle.LIQUID -> {
-                val tintColor = surfaceTintColor.copy(alpha = surfaceOpacity)
-                if (hazeState != null) {
-                    val fallbackStyle = HazeStyle(
-                        backgroundColor = Color.Transparent,
-                        blurRadius = blurRadius,
-                        tints = listOf(
-                            HazeTint(
-                                color = tintColor
-                            )
-                        ),
-                        noiseFactor = 0.04f
-                    )
-                    baseModifier.hazeEffect(
-                        state = hazeState,
-                        style = fallbackStyle
-                    )
-                } else {
-                    baseModifier.background(tintColor, shape)
-                }
+    val baseModifier = this.clip(shape)
+    val styledModifier = when (glassStyle) {
+        GlassStyle.LIQUID -> {
+            val tintColor = surfaceTintColor.copy(alpha = surfaceOpacity)
+            if (hazeState != null) {
+                val fallbackStyle = HazeStyle(
+                    backgroundColor = Color.Transparent,
+                    blurRadius = blurRadius,
+                    tints = listOf(HazeTint(color = tintColor)),
+                    noiseFactor = 0.04f
+                )
+                baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
+            } else {
+                baseModifier.background(tintColor, shape)
             }
-            GlassStyle.BLUR -> {
-                if (hazeState != null) {
-                    val fallbackStyle = HazeStyle(
-                        backgroundColor = Color.Transparent,
-                        blurRadius = blurRadius,
-                        tints = emptyList(),
-                        noiseFactor = 0.04f
-                    )
-                    baseModifier.hazeEffect(
-                        state = hazeState,
-                        style = fallbackStyle
-                    )
-                } else {
-                    baseModifier
-                }
-            }
-            GlassStyle.TRANSPARENT -> baseModifier
         }
-
-        return styledModifier.border(
-            width = 0.5.dp,
-            brush = edgeBrush,
-            shape = shape
-        )
+        GlassStyle.BLUR -> {
+            if (hazeState != null) {
+                val fallbackStyle = HazeStyle(
+                    backgroundColor = Color.Transparent,
+                    blurRadius = blurRadius,
+                    tints = emptyList(),
+                    noiseFactor = 0.04f
+                )
+                baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
+            } else {
+                baseModifier
+            }
+        }
+        GlassStyle.TRANSPARENT -> baseModifier
     }
 
-    return this
-        .liquidGlassNav(shape = shape, backdrop = backdrop, isMenu = true)
-        .border(
-            width = 0.5.dp,
-            brush = edgeBrush,
-            shape = shape
-        )
+    return styledModifier.border(
+        width = 0.5.dp,
+        brush = edgeBrush,
+        shape = shape
+    )
 }
 
 /**

@@ -69,7 +69,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
 private val IOS_COMPACT_BAR_HEIGHT = 56.dp
@@ -273,7 +272,6 @@ fun IosCompactFloatingTopBar(
     onBack: () -> Unit,
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
     backButtonTestTag: String? = null,
@@ -299,8 +297,7 @@ fun IosCompactFloatingTopBar(
     val useLiquidGlass = !MaterialLookPreference.enabled &&
         LiquidGlassPreference.enabled &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
     val isMaterialLook = MaterialLookPreference.enabled
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
 
@@ -344,7 +341,6 @@ fun IosCompactFloatingTopBar(
                             shape = CircleShape,
                             useLiquidGlass = useLiquidGlass,
                             isMaterialLook = isMaterialLook,
-                            backdrop = backdrop,
                             isAmoled = isAmoled
                         ),
                     contentAlignment = Alignment.Center
@@ -387,7 +383,6 @@ fun IosCompactFloatingTopBar(
                             shape = capsuleShape,
                             useLiquidGlass = useLiquidGlass,
                             isMaterialLook = isMaterialLook,
-                            backdrop = backdrop,
                             isAmoled = isAmoled
                         )
                         .pointerInput(Unit) {
@@ -410,21 +405,18 @@ private fun Modifier.iosCompactControlSurface(
     shape: RoundedCornerShape,
     useLiquidGlass: Boolean,
     isMaterialLook: Boolean,
-    backdrop: Backdrop?,
     isAmoled: Boolean,
 ): Modifier = when {
-    useLiquidGlass && backdrop != null -> this
+    useLiquidGlass -> this
         .clip(shape)
         .liquidGlassNav(
             shape = shape,
-            backdrop = backdrop,
             area = LiquidGlassArea.NAV_AND_HEADER
         )
         .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
-    isMaterialLook && backdrop != null -> this
+    isMaterialLook -> this
         .clip(shape)
         .material3SoftBlurSurface(
-            backdrop = backdrop,
             shape = shape,
             blurRadius = 20.dp,
             darkAlpha = 0.64f,

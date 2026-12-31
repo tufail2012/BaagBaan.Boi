@@ -2125,7 +2125,6 @@ internal fun ActiveFilterSummaryStrip(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     testTagPrefix: String = "records",
     modifier: Modifier = Modifier
 ) {
@@ -2141,7 +2140,6 @@ internal fun ActiveFilterSummaryStrip(
         modifier = modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
                 shape = stripShape,
                 isDark = isDark,
                 isAmoled = isAmoled,

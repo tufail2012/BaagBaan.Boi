@@ -144,9 +144,6 @@ import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -379,14 +376,6 @@ fun AttendanceHomeScreen(
     val attendanceHomeListState = listState
     attendanceHomeListState.rememberScrollHapticFeedback()
 
-    val attendancePaintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
-        {
-            drawRect(canvasBg)
-            drawContent()
-        }
-    }
-    val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
-    val headerBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(attendanceHomeListState)
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -467,13 +456,11 @@ fun AttendanceHomeScreen(
                 .fillMaxSize()
                 .background(if (attWallpaperActive) Color.Transparent else canvasBg)
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (attWallpaperActive) Color.Transparent else canvasBg)
-                    .layerBackdrop(attendanceBackdrop)
             ) {
                 if (attWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -541,8 +528,7 @@ fun AttendanceHomeScreen(
                                 totalAdvances = totalAdvances,
                                 totalNetPayable = totalNetPayable,
                                 palette = palette,
-                                backdrop = attendanceBackdrop,
-                                accentColor = accentColor,
+                                                                accentColor = accentColor,
                                 isGeneratingPdf = isGeneratingPdf,
                                 isGeneratingMatrixPdf = isGeneratingMatrixPdf,
                                 onPrevMonth = {
@@ -587,8 +573,7 @@ fun AttendanceHomeScreen(
                                             .minimumInteractiveComponentSize()
                                             .height(38.dp)
                                             .attendanceButtonSurface(
-                                                backdrop = attendanceBackdrop,
-                                                shape = RoundedCornerShape(percent = 50),
+                                                                                                shape = RoundedCornerShape(percent = 50),
                                                 accentColor = MaterialTheme.colorScheme.tertiary
                                             )
                                             .clip(RoundedCornerShape(percent = 50))
@@ -644,8 +629,7 @@ fun AttendanceHomeScreen(
                                                 .minimumInteractiveComponentSize()
                                                 .height(38.dp)
                                                 .attendanceButtonSurface(
-                                                    backdrop = attendanceBackdrop,
-                                                    shape = RoundedCornerShape(percent = 50),
+                                                                                                        shape = RoundedCornerShape(percent = 50),
                                                     isSelected = isSelected,
                                                     accentColor = if (isSelected) filterAccent else null
                                                 )
@@ -700,8 +684,7 @@ fun AttendanceHomeScreen(
                                         .fillMaxWidth()
                                         .padding(top = 8.dp)
                                         .attendanceWalletCardSurface(
-                                            backdrop = attendanceBackdrop,
-                                            cornerRadius = 26.dp,
+                                                                                        cornerRadius = 26.dp,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             tintAccent = accentColor,
@@ -744,8 +727,7 @@ fun AttendanceHomeScreen(
                                             modifier = Modifier
                                                 .height(48.dp)
                                                 .attendanceButtonSurface(
-                                                    backdrop = attendanceBackdrop,
-                                                    shape = RoundedCornerShape(percent = 50),
+                                                                                                        shape = RoundedCornerShape(percent = 50),
                                                     isPrimary = true,
                                                     accentColor = accentColor
                                                 )
@@ -812,8 +794,7 @@ fun AttendanceHomeScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .attendanceWalletCardSurface(
-                                                backdrop = attendanceBackdrop,
-                                                cornerRadius = 22.dp,
+                                                                                                cornerRadius = 22.dp,
                                                 isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 tintAccent = accentColor,
@@ -861,8 +842,7 @@ fun AttendanceHomeScreen(
                                         WorkerSummaryCard(
                                             metrics = metrics,
                                             palette = palette,
-                                            backdrop = attendanceBackdrop,
-                                            accentColor = accentColor,
+                                                                                        accentColor = accentColor,
                                             onClick = {
                                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                 onSelectWorker(metrics.worker)
@@ -907,8 +887,7 @@ fun AttendanceHomeScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onNavigateBack,
             hazeState = hazeState,
-            backdrop = headerBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "attendance_home_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
@@ -961,8 +940,7 @@ fun AttendanceHomeScreen(
                         MaterialLookPreference.enabled -> Modifier
                             .clip(CircleShape)
                             .material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = CircleShape,
+                                                                shape = CircleShape,
                                 blurRadius = 22.dp,
                                 darkAlpha = 0.68f,
                                 lightAlpha = 0.80f
@@ -971,8 +949,7 @@ fun AttendanceHomeScreen(
                             .clip(CircleShape)
                             .liquidGlassNav(
                                 shape = CircleShape,
-                                backdrop = headerBackdrop,
-                                area = LiquidGlassArea.NAV_AND_HEADER
+                                                                area = LiquidGlassArea.NAV_AND_HEADER
                             )
                             .glassEdge(CircleShape, LiquidGlassArea.NAV_AND_HEADER)
                         else -> Modifier
@@ -1032,8 +1009,7 @@ fun AttendanceHomeScreen(
                         .width(targetSearchWidth)
                         .height(52.dp)
                         .liquidGlassNav(
-                            backdrop = headerBackdrop,
-                            shape = pillShape,
+                                                        shape = pillShape,
                             area = LiquidGlassArea.NAV_AND_HEADER
                         )
                         .background(pillContainerBg, pillShape)
@@ -1191,7 +1167,6 @@ private fun WorkforcePayrollHeroCard(
     totalAdvances: Double,
     totalNetPayable: Double,
     palette: AttendancePalette,
-    backdrop: LayerBackdrop?,
     accentColor: Color,
     isGeneratingPdf: Boolean,
     isGeneratingMatrixPdf: Boolean,
@@ -1212,7 +1187,6 @@ private fun WorkforcePayrollHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .attendanceWalletCardSurface(
-                backdrop = backdrop,
                 cornerRadius = 28.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
@@ -1645,7 +1619,6 @@ private fun HeroQuickActionPill(
 private fun WorkerSummaryCard(
     metrics: WorkerMonthMetrics,
     palette: AttendancePalette,
-    backdrop: LayerBackdrop?,
     accentColor: Color,
     onClick: () -> Unit,
     onCallClick: () -> Unit,
@@ -1671,7 +1644,6 @@ private fun WorkerSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .attendanceWalletCardSurface(
-                backdrop = backdrop,
                 cornerRadius = 22.dp,
                 isDark = palette.isDark,
                 isAmoled = palette.isAmoled,

@@ -133,7 +133,6 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.Backdrop
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -708,8 +707,7 @@ fun NotificationCenterSheet(
                             count = unreadCount,
                             accent = MaterialTheme.colorScheme.primary,
                             selected = selectedFilterTab == FILTER_UNREAD,
-                            backdrop = null,
-                            isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             pulseDot = unreadCount > 0,
@@ -726,8 +724,7 @@ fun NotificationCenterSheet(
                             count = bookingCount,
                             accent = EmeraldAccent,
                             selected = selectedFilterTab == FILTER_BOOKINGS,
-                            backdrop = null,
-                            isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -743,8 +740,7 @@ fun NotificationCenterSheet(
                             count = reminderCount,
                             accent = AmberAccent,
                             selected = selectedFilterTab == FILTER_REMINDERS,
-                            backdrop = null,
-                            isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -907,8 +903,7 @@ fun NotificationCenterSheet(
                                         notification = notification,
                                         nowMillis = nowMillis,
                                         isExpanded = isExpanded,
-                                        backdrop = null,
-                                        isGlassMode = isMenusGlassActive,
+                                                                                isGlassMode = isMenusGlassActive,
                                         isDark = notifIsDark,
                                         isAmoled = notifIsAmoled,
                                         onToggleExpand = {
@@ -1095,8 +1090,7 @@ private fun SummaryStatTile(
     count: Int,
     accent: Color,
     selected: Boolean,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1116,8 +1110,7 @@ private fun SummaryStatTile(
                         .border(borderWidth, glassBorder, shape)
                 } else {
                     Modifier.recordsCardSurface(
-                        backdrop = backdrop,
-                        shape = shape,
+                                                shape = shape,
                         isDark = isDark,
                         isAmoled = isAmoled,
                         activeBorderColor = if (selected) accent else null,
@@ -1207,8 +1200,7 @@ private fun NotificationCardItem(
     notification: AppNotification,
     nowMillis: Long,
     isExpanded: Boolean,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onToggleExpand: () -> Unit,
     onMarkAsRead: () -> Unit,
@@ -1328,8 +1320,7 @@ private fun NotificationCardItem(
                             .border(borderWidth, glassBorder, cardShape)
                     } else {
                         Modifier.recordsCardSurface(
-                            backdrop = backdrop,
-                            shape = cardShape,
+                                                        shape = cardShape,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             activeBorderColor = if (!notification.isRead) primaryAccent.copy(alpha = if (isDark) 0.35f else 0.24f) else null,

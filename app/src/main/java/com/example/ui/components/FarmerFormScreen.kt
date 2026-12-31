@@ -33,7 +33,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -196,8 +195,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -234,8 +231,6 @@ import com.example.ui.CropViewModel
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getAppDimBackgroundColor
 import com.example.ui.theme.getSectionAccentColor
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -258,7 +253,6 @@ fun FarmerFormScreen(
     modifier: Modifier = Modifier,
     pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: LayerBackdrop? = null,
     lazyListState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
 ) {
     val density = LocalDensity.current
@@ -1126,7 +1120,6 @@ fun FarmerFormScreen(
 
         val matteFieldSpec = remember(isDark, isAmoled, formAccent) {
             FieldGlassSpec(
-                backdrop = null,
                 hazeState = null,
                 isDark = isDark,
                 flat = true,
@@ -1156,32 +1149,13 @@ fun FarmerFormScreen(
             }
         }
 
-        val scrollGlass = LocalScrollGlassSource.current
-        val useFormPageGlassBackdrop =
-            LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && isGlassSupported()
-        val newEntryPageBackdrop = rememberLayerBackdrop()
-        val floatingControlsBackdrop: Backdrop? = when {
-            !useFormPageGlassBackdrop -> null
-            scrollGlass != null -> scrollGlass.combined
-            backdrop != null -> rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
-            else -> newEntryPageBackdrop
-        }
-
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (useFormPageGlassBackdrop && scrollGlass == null) {
-                            Modifier.layerBackdrop(newEntryPageBackdrop)
-                        } else {
-                            Modifier
-                        }
-                    )
             ) {
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
-                LocalNewEntryGlassBackdrop provides null,
                 LocalFieldGlassSpec provides matteFieldSpec
             ) {
             val isPruningForm = effectiveCategory.equals("Pruning", ignoreCase = true)
@@ -1362,8 +1336,7 @@ fun FarmerFormScreen(
             }
             item(key = "section_booking") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     GroupedFieldAccordionRow(
@@ -1424,8 +1397,7 @@ fun FarmerFormScreen(
             }
             item(key = "section_farmer") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     GroupedFieldAccordionRow(
@@ -1638,8 +1610,7 @@ fun FarmerFormScreen(
 
             item(key = "section_order") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     var hasOrderRow = false
@@ -2803,8 +2774,7 @@ fun FarmerFormScreen(
             }
             item(key = "section_payment") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                 val paidSummary = when {
@@ -2960,8 +2930,7 @@ fun FarmerFormScreen(
             }
             item(key = "section_delivery") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     GroupedFieldAccordionRow(
@@ -3116,8 +3085,7 @@ fun FarmerFormScreen(
             }
             item(key = "section_additional") {
                 NewEntryGlassSectionBox(
-                    backdrop = backdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     var hasAdditionalRow = false
@@ -3528,8 +3496,7 @@ fun FarmerFormScreen(
                         dueAmount = remainingBalance,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        backdrop = backdrop
-                    )
+                                            )
 
                     val commitFormSave: () -> Unit = {
                         if (!isSavingBooking) {
@@ -3829,8 +3796,7 @@ fun FarmerFormScreen(
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,
-                backdrop = floatingControlsBackdrop,
-                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth()
             )
         }
         if (effectiveCategory.equals("Pruning", ignoreCase = true)) {
@@ -3842,8 +3808,7 @@ fun FarmerFormScreen(
                 },
                 accentColor = formAccent,
                 hazeState = hazeState,
-                backdrop = floatingControlsBackdrop,
-                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth()
             )
         } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
             RootstockSubTabs(
@@ -3855,8 +3820,7 @@ fun FarmerFormScreen(
                 },
                 accentColor = formAccent,
                 hazeState = hazeState,
-                backdrop = floatingControlsBackdrop,
-                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -3956,25 +3920,6 @@ fun FarmerFormScreen(
 
     // Receipt Image Dialog
     val formReceiptSurfaceBg = if (isDark) Color(0xFF1E293B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.85f)
-    val formReceiptWindowBg = MaterialTheme.colorScheme.surface
-    val formReceiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(formReceiptWindowBg) {
-            {
-                drawRect(formReceiptWindowBg)
-                drawContent()
-            }
-        }
-    val formReceiptGlassBackdrop = rememberLayerBackdrop(onDraw = formReceiptPaintBackdrop)
-    val formReceiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val formReceiptBackdropCoordsProvider = remember { { formReceiptBackdropCoords.value } }
-    val formReceiptPopupVendoredBackdrop = rememberPopupBackdrop(
-        backdrop = formReceiptGlassBackdrop,
-        sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
-    )
-    val formReceiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = formReceiptGlassBackdrop,
-        sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
-    )
 
     if (showReceiptDialog && generatedReceiptBitmap != null) {
         MorphDialog(onDismissRequest = { showReceiptDialog = false }) {
@@ -3985,8 +3930,6 @@ fun FarmerFormScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
-                    .onGloballyPositioned { formReceiptBackdropCoords.value = it }
-                    .layerBackdrop(formReceiptGlassBackdrop)
                     .clip(receiptDialogShape)
                     .background(formReceiptSurfaceBg)
             ) {
@@ -4249,15 +4192,7 @@ fun FarmerFormScreen(
         )
     }
 
-    val parentMorphBackdrop = LocalMorphMenuBackdrop.current
-    val parentDropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val receiptDialogVendoredBackdrop = if (showReceiptDialog && generatedReceiptBitmap != null) formReceiptPopupVendoredBackdrop else parentMorphBackdrop
-    val receiptDialogKyantBackdrop = if (showReceiptDialog && generatedReceiptBitmap != null) formReceiptPopupKyantBackdrop else parentDropdownBackdrop
-
-    CompositionLocalProvider(
-        LocalMorphMenuBackdrop provides receiptDialogVendoredBackdrop,
-        LocalDropdownGlassBackdrop provides receiptDialogKyantBackdrop
-    ) {
+    run {
         // Confirmation Modal 3: Share Receipt Image Dialog
         if (showShareFormReceiptConfirmDialog) {
             MorphAlertDialog(
@@ -4602,7 +4537,7 @@ fun AppDatePickerDialog(
         val isAmoled = isAppInAmoledMode()
         val isGlassMode = isMorphDialogGlassActive()
 
-        val dialogFieldSpec = FieldGlassSpec(null, null, dialogIsDark)
+        val dialogFieldSpec = FieldGlassSpec(null, dialogIsDark)
         CompositionLocalProvider(LocalFieldGlassSpec provides dialogFieldSpec) {
             Box(
                 modifier = Modifier
@@ -5366,16 +5301,15 @@ private fun DrawScope.drawTree(
 @Composable
 private fun Modifier.formLiquidGlassContainer(
     shape: CornerBasedShape = appCardShape(),
-    backdrop: LayerBackdrop?,
     hazeState: HazeState?,
     isDark: Boolean
 ): Modifier {
     val container = MaterialTheme.colorScheme.surface
     return this
         .clip(shape)
-        .liquidGlassNav(shape = shape, backdrop = backdrop)
+        .liquidGlassNav(shape = shape)
         .then(
-            if (backdrop == null || !isGlassSupported()) {
+            if (!isGlassSupported()) {
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
                 } else {
@@ -5425,7 +5359,6 @@ private fun Modifier.formLiquidGlassContainer(
 
 @Composable
 private fun FormSectionGlassCard (
-    backdrop: LayerBackdrop?,
     isDark: Boolean,
     modifier: Modifier = Modifier,
     shape: CornerBasedShape = appCardShape(),
@@ -5439,14 +5372,13 @@ private fun FormSectionGlassCard (
             .fillMaxWidth()
             .formLiquidGlassContainer(
                 shape = shape,
-                backdrop = backdrop,
                 hazeState = hazeState,
                 isDark = isDark
             )
             .iosPressScale(scaleDown = 0.992f)
             .waterDropRipple(shape = shape)
     ) {
-        val sectionFieldSpec = FieldGlassSpec(backdrop, hazeState, isDark)
+        val sectionFieldSpec = FieldGlassSpec(hazeState, isDark)
         CompositionLocalProvider(
             LocalFieldGlassSpec provides sectionFieldSpec
         ) {

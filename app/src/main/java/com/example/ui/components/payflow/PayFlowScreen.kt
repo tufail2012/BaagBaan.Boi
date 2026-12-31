@@ -195,9 +195,6 @@ import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -236,7 +233,6 @@ internal fun payFlowSlate(isDarkOrAmoled: Boolean): Color =
 
 @Composable
 internal fun Modifier.payFlowFloatingHeaderSurface(
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean
 ): Modifier {
@@ -248,19 +244,16 @@ internal fun Modifier.payFlowFloatingHeaderSurface(
                 LiquidGlassPreference.enabled &&
                     !MaterialLookPreference.enabled &&
                     isGlassSupported() &&
-                    LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-                    backdrop != null -> {
+                    LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) -> {
                     Modifier
                         .liquidGlassNav(
                             shape = headerShape,
-                            backdrop = backdrop,
                             area = LiquidGlassArea.NAV_AND_HEADER
                         )
                         .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
                 }
                 MaterialLookPreference.enabled -> {
                     Modifier.material3SoftBlurSurface(
-                        backdrop = backdrop,
                         shape = headerShape
                     )
                 }
@@ -548,19 +541,7 @@ fun PayFlowScreen(
                 }
             }
 
-            val paintBackdrop: ContentDrawScope.() -> Unit = remember(themeBgBrush, isAmoled) {
-                {
-                    if (isAmoled) {
-                        drawRect(Color.Black)
-                    } else {
-                        drawRect(brush = themeBgBrush)
-                    }
-                    drawContent()
-                }
-            }
             val headerHazeState = remember { HazeState() }
-            val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-            val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
             val shareSummaryText = {
@@ -629,13 +610,10 @@ fun PayFlowScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .hazeSource(state = headerHazeState)
-                        .layerBackdrop(headerBackdrop)
                 ) {
-                    // Layer A: STRICTLY CLOSED background-only sibling Box (never wraps LazyColumn)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(ambientBackdrop)
                     ) {
                         if (payflowWallpaperActive) {
                             com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -727,8 +705,7 @@ fun PayFlowScreen(
                                             newEntryLabel = "Payments",
                                             recordsLabel = "Receivables",
                                             accentColor = adaptiveGlassPillAccent(accentColor, isDarkOrAmoled),
-                                            backdrop = ambientBackdrop,
-                                            modifier = Modifier
+                                                                                        modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("payflow_dual_tab_control")
                                         )
@@ -767,8 +744,7 @@ fun PayFlowScreen(
                                                 totalPaidOut = periodPaidTotal,
                                                 paymentCount = periodPaidTransactions.size,
                                                 modeTotals = periodModeTotals,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
+                                                                                                isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 blueSlate = accentColor,
                                                 hazeState = headerHazeState
@@ -791,8 +767,7 @@ fun PayFlowScreen(
                                                     categories = periodCategoryBreakdown,
                                                     modeTotals = periodModeTotals,
                                                     grandTotal = periodPaidTotal,
-                                                    backdrop = ambientBackdrop,
-                                                    isDark = isDark,
+                                                                                                        isDark = isDark,
                                                     isAmoled = isAmoled,
                                                     themeAccent = accentColor
                                                 )
@@ -825,8 +800,7 @@ fun PayFlowScreen(
                                                         .payFlowGlassFilterChip(
                                                             selected = isSelected,
                                                             selectedColor = accentColor,
-                                                            backdrop = ambientBackdrop,
-                                                            isDark = isDark,
+                                                                                                                        isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
                                                         .waterDropRipple(shape = chipRippleShape)
@@ -859,8 +833,7 @@ fun PayFlowScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .payFlowWalletCardSurface(
-                                                        backdrop = ambientBackdrop,
-                                                        cornerRadius = 22.dp,
+                                                                                                                cornerRadius = 22.dp,
                                                         isDark = isDark,
                                                         isAmoled = isAmoled,
                                                         elevateSpecular = false
@@ -922,8 +895,7 @@ fun PayFlowScreen(
                                             ) {
                                                 PaymentPersonThreadCard(
                                                     thread = thread,
-                                                    backdrop = ambientBackdrop,
-                                                    isDark = isDark,
+                                                                                                        isDark = isDark,
                                                     isAmoled = isAmoled,
                                                     blueSlate = blueSlate,
                                                     onClick = {
@@ -959,8 +931,7 @@ fun PayFlowScreen(
                                                 totalWapasMila = receivablesDisplayRecovered,
                                                 pendingCount = udhaarCounts.first,
                                                 settledCount = udhaarCounts.second,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
+                                                                                                isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 emerald = emerald,
                                                 amber = amber,
@@ -992,8 +963,7 @@ fun PayFlowScreen(
                                                     pendingCount = udhaarCounts.first,
                                                     settledCount = udhaarCounts.second,
                                                     oldestPending = oldestPendingReceivable,
-                                                    backdrop = ambientBackdrop,
-                                                    isDark = isDark,
+                                                                                                        isDark = isDark,
                                                     isAmoled = isAmoled,
                                                     emerald = emerald,
                                                     rose = rose,
@@ -1040,8 +1010,7 @@ fun PayFlowScreen(
                                                         .payFlowGlassFilterChip(
                                                             selected = isSelected,
                                                             selectedColor = color,
-                                                            backdrop = ambientBackdrop,
-                                                            isDark = isDark,
+                                                                                                                        isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
                                                         .waterDropRipple(shape = filterChipRippleShape)
@@ -1074,8 +1043,7 @@ fun PayFlowScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .payFlowWalletCardSurface(
-                                                        backdrop = ambientBackdrop,
-                                                        cornerRadius = 22.dp,
+                                                                                                                cornerRadius = 22.dp,
                                                         isDark = isDark,
                                                         isAmoled = isAmoled,
                                                         elevateSpecular = false
@@ -1137,8 +1105,7 @@ fun PayFlowScreen(
                                             ) {
                                                 UdhaarPartyCard(
                                                     summary = summary,
-                                                    backdrop = ambientBackdrop,
-                                                    isDark = isDark,
+                                                                                                        isDark = isDark,
                                                     isAmoled = isAmoled,
                                                     emerald = emerald,
                                                     amber = amber,
@@ -1177,8 +1144,7 @@ fun PayFlowScreen(
                     isCollapsed = isLargeTitleCollapsed,
                     onBack = onBack,
                     hazeState = headerHazeState,
-                    backdrop = headerBackdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled,
                     backButtonTestTag = "payflow_back_button",
                     titleTestTag = "payflow_title",
@@ -1224,8 +1190,7 @@ fun PayFlowScreen(
                 val unifiedControlSurface: @Composable (androidx.compose.foundation.shape.CornerBasedShape) -> Modifier = { shape ->
                     when {
                         isMaterialLook -> Modifier.material3SoftBlurSurface(
-                            backdrop = headerBackdrop,
-                            shape = shape,
+                                                        shape = shape,
                             blurRadius = 22.dp,
                             darkAlpha = 0.68f,
                             lightAlpha = 0.80f
@@ -1233,8 +1198,7 @@ fun PayFlowScreen(
                         useRealGlass -> Modifier
                             .liquidGlassNav(
                                 shape = shape,
-                                backdrop = headerBackdrop,
-                                area = LiquidGlassArea.NAV_AND_HEADER
+                                                                area = LiquidGlassArea.NAV_AND_HEADER
                             )
                             .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
                         else -> Modifier
@@ -1651,8 +1615,7 @@ private fun PaymentsSpendingBreakdownCard(
     categories: List<PayFlowCategoryTotal>,
     modeTotals: Map<String, Double>,
     grandTotal: Double,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     themeAccent: Color
 ) {
@@ -1672,8 +1635,7 @@ private fun PaymentsSpendingBreakdownCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 22.dp,
+                                cornerRadius = 22.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 tintAccent = themeAccent,
@@ -1855,8 +1817,7 @@ private fun ReceivablesRecoveryProgressCard(
     pendingCount: Int,
     settledCount: Int,
     oldestPending: OldestPendingReceivable?,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     rose: Color,
@@ -1878,8 +1839,7 @@ private fun ReceivablesRecoveryProgressCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 22.dp,
+                                cornerRadius = 22.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 tintAccent = themeAccent,
@@ -2117,8 +2077,7 @@ private fun PayFlowHeroBalanceCard(
     totalGotAll: Double,
     totalPaidOutAll: Double,
     isGeneratingPdf: Boolean,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     rose: Color,
@@ -2156,8 +2115,7 @@ private fun PayFlowHeroBalanceCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 28.dp,
+                                cornerRadius = 28.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 tintAccent = if (isSettled) Color.Transparent else heroAccent
@@ -2533,8 +2491,7 @@ private fun PayFlowCashflowInsightsCard(
     modeBreakdown: List<PayFlowModeTotal>,
     isExportingMonthlyPdf: Boolean,
     onExportMonthlyPdf: () -> Unit,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     rose: Color,
@@ -2557,8 +2514,7 @@ private fun PayFlowCashflowInsightsCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 22.dp,
+                                cornerRadius = 22.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevateSpecular = false
@@ -2794,8 +2750,7 @@ private fun PayFlowCashflowInsightsCard(
 @Composable
 private fun PayFlowPartyCard(
     summary: PayFlowPartySummary,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     rose: Color,
@@ -2829,8 +2784,7 @@ private fun PayFlowPartyCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 20.dp,
+                                cornerRadius = 20.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevateSpecular = false

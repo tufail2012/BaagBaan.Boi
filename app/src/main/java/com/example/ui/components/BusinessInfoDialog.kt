@@ -104,9 +104,6 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import dev.chrisbanes.haze.HazeState
@@ -180,15 +177,7 @@ fun BusinessInfoDialog(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.BUSINESS_AND_TEMPLATES, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val primaryPhonePreview = remember(contactNumbers) {
         contactNumbers
@@ -210,14 +199,11 @@ fun BusinessInfoDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -231,8 +217,7 @@ fun BusinessInfoDialog(
                 }
             }
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES
             ) {
             Column(
                 modifier = Modifier
@@ -775,8 +760,7 @@ fun BusinessInfoDialog(
             isCollapsed = isLargeTitleCollapsed,
             onBack = { if (!isSaving) onDismiss() },
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "business_info_back_button",
             modifier = Modifier.align(Alignment.TopCenter)

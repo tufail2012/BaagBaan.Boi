@@ -112,7 +112,6 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
-import com.example.ui.components.backdrop.Backdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -460,7 +459,6 @@ fun formatTimelineGroupHeader(millis: Long, nowMillis: Long = System.currentTime
 
 @Composable
 internal fun Modifier.payFlowWalletCardSurface(
-    backdrop: Backdrop?,
     cornerRadius: Dp,
     isDark: Boolean,
     isAmoled: Boolean,
@@ -474,8 +472,7 @@ internal fun Modifier.payFlowWalletCardSurface(
     val useGlass = !isMaterial &&
         LiquidGlassPreference.enabled &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
 
     val baseSurface = when {
         isAmoled -> Color(0xFF0E1014)
@@ -536,7 +533,6 @@ internal fun Modifier.payFlowWalletCardSurface(
             when {
                 useGlass -> Modifier
                     .recordsLiquidGlass(
-                        backdrop = backdrop,
                         shape = shape,
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
@@ -547,7 +543,6 @@ internal fun Modifier.payFlowWalletCardSurface(
                     )
                 isMaterial -> Modifier
                     .material3SoftBlurSurface(
-                        backdrop = backdrop,
                         shape = shape,
                         blurRadius = 22.dp,
                         darkAlpha = if (isAmoled) 0.84f else 0.72f,
@@ -603,7 +598,6 @@ internal fun Modifier.payFlowWalletCardSurface(
 internal fun Modifier.payFlowGlassFilterChip(
     selected: Boolean,
     selectedColor: Color,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean
 ): Modifier {
@@ -612,8 +606,7 @@ internal fun Modifier.payFlowGlassFilterChip(
     val useGlass = !isMaterial &&
         LiquidGlassPreference.enabled &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
 
     if (selected) {
         val specularBorder = remember(isDark, isAmoled, selectedColor) {
@@ -637,13 +630,11 @@ internal fun Modifier.payFlowGlassFilterChip(
                 useGlass -> Modifier
                     .liquidGlassNav(
                         shape = shape,
-                        backdrop = backdrop,
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
                     .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
                 isMaterial -> Modifier
                     .material3SoftBlurSurface(
-                        backdrop = backdrop,
                         shape = shape,
                         blurRadius = 18.dp,
                         darkAlpha = if (isAmoled) 0.78f else 0.68f,

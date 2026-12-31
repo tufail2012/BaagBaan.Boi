@@ -41,7 +41,6 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -55,8 +54,7 @@ fun PruningSubTabs(
     onSelectSubTab: (String) -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    hazeState: HazeState? = null,
-    backdrop: Backdrop? = null
+    hazeState: HazeState? = null
 ) {
     val subTabs = listOf("Summer Pruning", "Winter Pruning")
     val selectedIndex = if (selectedSubTab.contains("Winter", ignoreCase = true)) 1 else 0
@@ -80,7 +78,6 @@ fun PruningSubTabs(
         onSelect = { index -> onSelectSubTab(subTabs[index]) },
         onSelectFromDrag = { index -> onSelectSubTab(subTabs[index]) },
         testTags = subTabs.map { "subtab_${it.lowercase().replace(" ", "_")}" },
-        backdrop = backdrop,
         hazeState = hazeState,
         accentColor = accentColor,
         modifier = modifier.padding(vertical = 4.dp),
@@ -137,8 +134,7 @@ fun RootstockSubTabs(
     onSelectSubTab: (String, String?) -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    hazeState: HazeState? = null,
-    backdrop: Backdrop? = null
+    hazeState: HazeState? = null
 ) {
     var genevaMenuExpanded by remember { mutableStateOf(false) }
     var genevaAnchorBounds by remember { mutableStateOf(Rect.Zero) }
@@ -212,7 +208,6 @@ fun RootstockSubTabs(
         },
         allowRetapIndex = 2,
         testTags = listOf("subtab_m9_t337", "subtab_mm111", "subtab_geneva"),
-        backdrop = backdrop,
         hazeState = hazeState,
         accentColor = accentColor,
         modifier = modifier.padding(vertical = 4.dp),

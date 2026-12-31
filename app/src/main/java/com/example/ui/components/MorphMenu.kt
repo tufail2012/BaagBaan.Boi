@@ -62,7 +62,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.profileMenuLiquidGlass
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -289,13 +288,6 @@ fun Modifier.morphMenuTriggerRecoil(
 ): Modifier = morphMenuTriggerRecoil(expanded = false, controller = controller)
 
 /**
- * Provides the sibling backdrop layer (such as the chat screen's `chatGlass`)
- * so [MorphMenu] can apply the same `glassModifier` without changing its
- * required parameter signature.
- */
-val LocalMorphMenuBackdrop = compositionLocalOf<Backdrop?> { null }
-
-/**
  * In-window overlay controller allowing [MorphPopupMenu] to render inside the
  * Activity window above all screens and outside every `layerBackdrop` / `hazeSource`
  * so Liquid Glass refraction stays real without cross-window RenderNode crashes.
@@ -435,15 +427,11 @@ fun MorphPopupMenu(
     panelModifier: Modifier = Modifier,
     width: Dp = 220.dp,
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     triggerRecoil: MorphTriggerRecoilController? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayController = LocalMorphMenuOverlayController.current
-    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val resolvedDropdownBackdrop = dropdownBackdrop
-    val callerBackdrop = backdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val callerHazeState = hazeState ?: LocalAppGlassHazeState.current
 
     val density = LocalDensity.current
@@ -454,7 +442,6 @@ fun MorphPopupMenu(
     val currentPanelModifier by rememberUpdatedState(panelModifier)
     val currentWidth by rememberUpdatedState(width)
     val currentPanelShape by rememberUpdatedState(panelShape)
-    val currentCallerBackdrop by rememberUpdatedState(callerBackdrop)
     val currentCallerHazeState by rememberUpdatedState(callerHazeState)
     val currentTriggerRecoil by rememberUpdatedState(triggerRecoil)
     val currentContent by rememberUpdatedState(content)
@@ -534,7 +521,6 @@ fun MorphPopupMenu(
                         width = currentWidth,
                         useGlassBackdrop = true,
                         requireChatGlass = false,
-                        explicitBackdrop = currentCallerBackdrop,
                         popupHazeState = currentCallerHazeState,
                         isInSeparatePopupWindow = false,
                         panelShape = currentPanelShape,
@@ -621,7 +607,6 @@ fun MorphPopupMenu(
                 width = width,
                 useGlassBackdrop = false,
                 requireChatGlass = false,
-                explicitBackdrop = null,
                 popupHazeState = null,
                 isInSeparatePopupWindow = true,
                 panelShape = panelShape,
@@ -739,7 +724,6 @@ private fun MorphPanel(
     width: Dp = 220.dp,
     useGlassBackdrop: Boolean = true,
     requireChatGlass: Boolean = true,
-    explicitBackdrop: Backdrop? = null,
     popupHazeState: HazeState? = null,
     isInSeparatePopupWindow: Boolean = false,
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
@@ -947,21 +931,14 @@ private fun MorphPanel(
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )
-    // Never resolve or sample parent-window LayerBackdrop or HazeState inside a separate Popup window.
-    val backdrop = if (isInSeparatePopupWindow) {
-        null
-    } else {
-        val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-        val resolvedDropdownBackdrop = dropdownBackdrop
-        explicitBackdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
-    }
+    val inWindowGlassHostAvailable = LocalInWindowGlassHostAvailable.current
     val effectiveHazeState = if (isInSeparatePopupWindow) {
         null
     } else {
         popupHazeState ?: LocalAppGlassHazeState.current
     }
     val glassAllowed = (if (requireChatGlass) glassConfig.chatGlassEnabled else true) && menusGlassEnabled
-    val glassOn = !isInSeparatePopupWindow && useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
+    val glassOn = !isInSeparatePopupWindow && useGlassBackdrop && isGlassSupported() && glassAllowed && inWindowGlassHostAvailable
     val menuFrostedBg = if (isDark || isAmoled) Color(0xE014171E) else Color(0xEBFFFFFF)
     val menuSpecularSheen = Brush.verticalGradient(
         colors = if (isDark || isAmoled) {
@@ -1002,20 +979,19 @@ private fun MorphPanel(
             }
         }
         isMaterialLook -> Modifier.material3SoftBlurSurface(
-            backdrop = backdrop,
             shape = panelShape,
             blurRadius = 22.dp,
             darkAlpha = 0.68f,
             lightAlpha = 0.78f
         )
-        glassOn && backdrop != null -> Modifier
+        glassOn -> Modifier
             .clip(panelShape)
             .background(menuFrostedBg, panelShape)
             .background(menuSpecularSheen, panelShape)
             .navLiquidGlass(
                 shape = panelShape,
-                backdrop = backdrop,
-                isMenu = true,
+                isMenu = false,
+                area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS,
             )
             .border(1.dp, menuRimBorder, panelShape)
         !LiquidGlassPreference.enabled || !isGlassSupported() || !menusGlassEnabled -> {

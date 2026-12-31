@@ -50,7 +50,6 @@ import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,7 +75,6 @@ fun PinKeypadView(
     errorMessage: String? = null,
     isSuccess: Boolean = false,
     onBiometricClick: (() -> Unit)? = null,
-    backdrop: LayerBackdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -214,7 +212,6 @@ fun PinKeypadView(
                 .padding(vertical = 12.dp)
                 .appLockGlassSurface(
                     shape = CircleShape,
-                    backdrop = backdrop,
                     isDark = isDark,
                     isAmoled = isAmoled,
                     fallbackBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.80f),
@@ -331,7 +328,6 @@ fun PinKeypadView(
                                     isAmoled = isAmoled,
                                     isSubtle = true,
                                     isReducedMotion = isReducedMotion,
-                                    backdrop = backdrop,
                                     testTag = "keypad_delete"
                                 ) {
                                     ThemedIcon(
@@ -354,7 +350,6 @@ fun PinKeypadView(
                                     isAmoled = isAmoled,
                                     isSubtle = true,
                                     isReducedMotion = isReducedMotion,
-                                    backdrop = backdrop,
                                     testTag = "keypad_biometric"
                                 ) {
                                     ThemedIcon(
@@ -381,7 +376,6 @@ fun PinKeypadView(
                                     isAmoled = isAmoled,
                                     isSubtle = false,
                                     isReducedMotion = isReducedMotion,
-                                    backdrop = backdrop,
                                     testTag = "keypad_digit_$key"
                                 ) {
                                     Column(
@@ -422,7 +416,6 @@ private fun GlassKeyCircle(
     isAmoled: Boolean,
     isSubtle: Boolean,
     isReducedMotion: Boolean,
-    backdrop: LayerBackdrop?,
     testTag: String,
     content: @Composable () -> Unit
 ) {
@@ -470,7 +463,6 @@ private fun GlassKeyCircle(
                 if (!isSubtle) {
                     Modifier.appLockGlassSurface(
                         shape = CircleShape,
-                        backdrop = backdrop,
                         isDark = isDark,
                         isAmoled = isAmoled,
                         fallbackBg = bgColor,

@@ -83,7 +83,6 @@ import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.components.security.SettingsInsetDivider
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -99,8 +98,6 @@ import com.example.ui.theme.MotionStyle
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.TabTransitionStyle
 import com.example.ui.theme.TypingAnimationStyle
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.PI
@@ -243,16 +240,7 @@ fun MotionFeelSubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -265,14 +253,11 @@ fun MotionFeelSubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for drag pill, slider & toggle.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -286,8 +271,7 @@ fun MotionFeelSubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             DisablePlatformOverscroll {
             Column(
@@ -519,7 +503,6 @@ fun MotionFeelSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "motion_style_glass_pill"
                         )
 
@@ -569,7 +552,6 @@ fun MotionFeelSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "tab_transition_glass_pill"
                         )
 
@@ -671,7 +653,6 @@ fun MotionFeelSubPage(
                             },
                             valueRange = DisplayPreferences.MIN_ANIMATION_SPEED..DisplayPreferences.MAX_ANIMATION_SPEED,
                             activeColor = currentAccentColor,
-                            backdrop = controlsBackdrop,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("animation_speed_slider")
@@ -712,8 +693,7 @@ fun MotionFeelSubPage(
                                 },
                                 modifier = Modifier.testTag("enable_animations_switch"),
                                 description = "Enable Animations",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -749,8 +729,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("page_animations_switch"),
                                 description = "Page & tab switch animations",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -785,8 +764,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("popup_animations_switch"),
                                 description = "Popup & dropdown animations",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -821,8 +799,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("dialog_animations_switch"),
                                 description = "Dialog animations",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -857,8 +834,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("keystroke_pulse_switch"),
                                 description = "Keystroke border pulse animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -897,8 +873,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("field_liquid_cutout_switch"),
                                 description = "Liquid field cutout animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -937,8 +912,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("border_beam_switch"),
                                 description = "Focus border beam animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -977,8 +951,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("kraft_effects_switch"),
                                 description = "Liquid metal and sync orbs animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1017,8 +990,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("rubber_text_switch"),
                                 description = "Elastic rubber pills animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1057,8 +1029,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("card_to_detail_morph_switch"),
                                 description = "Card-to-Detail Morph",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1093,8 +1064,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("payment_bar_animation_switch"),
                                 description = "Payment Bar Animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1129,8 +1099,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("scroll_card_animation_switch"),
                                 description = "Scroll Card Entrance",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1165,8 +1134,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("completion_burst_animation_switch"),
                                 description = "Completion Burst Animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1201,8 +1169,7 @@ fun MotionFeelSubPage(
                                 enabled = animationsEnabled,
                                 modifier = Modifier.testTag("squishy_card_overscroll_switch"),
                                 description = "Elastic Card Overscroll",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = if (animationsEnabled) {
@@ -1237,8 +1204,7 @@ fun MotionFeelSubPage(
                                 enabled = true,
                                 modifier = Modifier.testTag("progressive_edge_blur_switch"),
                                 description = "Progressive edge blur",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -1285,7 +1251,6 @@ fun MotionFeelSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "typing_anim_glass_pill"
                         )
 
@@ -1315,7 +1280,6 @@ fun MotionFeelSubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "motion_feel_back_button",

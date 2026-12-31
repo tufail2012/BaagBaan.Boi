@@ -139,10 +139,6 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -272,7 +268,6 @@ fun serializePaymentHistory(list: List<PaymentInstallment>): String {
  */
 @Composable
 fun Modifier.bookingDetailLiquidGlass(
-    backdrop: Backdrop?,
     shape: Shape = appCardShape()
 ): Modifier {
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
@@ -282,7 +277,6 @@ fun Modifier.bookingDetailLiquidGlass(
 
     if (isMaterialLook) {
         return this.material3SoftBlurCard(
-            backdrop = backdrop,
             shape = shape
         )
     }
@@ -291,7 +285,7 @@ fun Modifier.bookingDetailLiquidGlass(
         com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
         )
-    if (isRecordsGlassOn && backdrop != null && isGlassSupported()) {
+    if (isRecordsGlassOn && isGlassSupported()) {
         val rimBrush = remember(isDark, isAmoled) {
             Brush.verticalGradient(
                 colors = listOf(
@@ -306,7 +300,6 @@ fun Modifier.bookingDetailLiquidGlass(
         return this
             .liquidGlassNav(
                 shape = cornerShape,
-                backdrop = backdrop,
                 area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
             )
             .border(0.75.dp, rimBrush, shape)
@@ -329,8 +322,7 @@ fun BookingRecordDetailDialog(
     onDelete: (CropRecord) -> Unit,
     onUpdateRecord: suspend (CropRecord) -> Unit,
     customPaletteColor: Color? = null,
-    hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null
+    hazeState: HazeState? = LocalAppGlassHazeState.current
 ) {
     val context = LocalContext.current
     val completionBurst = LocalCompletionBurstController.current
@@ -407,48 +399,7 @@ fun BookingRecordDetailDialog(
         else -> if (isDarkOrAmoled) Color.White else Color(0xFF020617)
     }
 
-    val effectiveBackdrop: Backdrop? = null
     val detailHazeState = remember { HazeState() }
-    val detailSurfaceColor = MaterialTheme.colorScheme.surface
-    val detailPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(detailSurfaceColor) {
-            {
-                drawRect(detailSurfaceColor)
-                drawContent()
-            }
-        }
-    val detailGlassBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
-    val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
-    val detailPopupVendoredBackdrop = rememberPopupBackdrop(
-        backdrop = detailGlassBackdrop,
-        sourceCoordinatesProvider = detailBackdropCoordsProvider
-    )
-    val detailKyantBackdrop = detailGlassBackdrop
-    val detailPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = detailKyantBackdrop,
-        sourceCoordinatesProvider = detailBackdropCoordsProvider
-    )
-
-    val receiptCardBg = if (isDark) Color(0xFF1E293B) else Color.White
-    val receiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(receiptCardBg) {
-            {
-                drawRect(receiptCardBg)
-                drawContent()
-            }
-        }
-    val receiptGlassBackdrop = rememberLayerBackdrop(onDraw = receiptPaintBackdrop)
-    val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
-    val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
-        backdrop = receiptGlassBackdrop,
-        sourceCoordinatesProvider = receiptBackdropCoordsProvider
-    )
-    val receiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = receiptGlassBackdrop,
-        sourceCoordinatesProvider = receiptBackdropCoordsProvider
-    )
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
     val useRealGlassHeader = !isMaterialLookDialog &&
@@ -458,14 +409,6 @@ fun BookingRecordDetailDialog(
             com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
         )
     val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val detailAmbientPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(sheetColor) {
-            {
-                drawRect(sheetColor)
-                drawContent()
-            }
-        }
-    val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
     val listState = rememberLazyListState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
@@ -564,9 +507,7 @@ fun BookingRecordDetailDialog(
     }
 
     CompositionLocalProvider(
-        LocalAppGlassHazeState provides detailHazeState,
-        LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
-        LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
+        LocalAppGlassHazeState provides detailHazeState
     ) {
         Box(
             modifier = Modifier
@@ -578,21 +519,17 @@ fun BookingRecordDetailDialog(
                     indication = null,
                     onClick = {}
                 )
-                .onGloballyPositioned { detailBackdropCoords.value = it }
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
                 Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(detailGlassBackdrop)
                         .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
-                    // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(detailAmbientBackdrop)
                     ) {
                         PremiumGlassAmbientBackdrop(
                             accentColor = sectionAccentColor,
@@ -656,8 +593,7 @@ fun BookingRecordDetailDialog(
                             accentColor = sectionAccentColor,
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            context = context,
+                                                        context = context,
                             onWhatsAppClick = { showWhatsAppQuickSheet = true },
                             onReceiptClick = openReceiptPreview,
                             onQuickPayClick = { showQuickPayDialog = true },
@@ -705,8 +641,7 @@ fun BookingRecordDetailDialog(
                             completedDeliveredLabel = "Received",
                             accentColor = sectionAccentColor,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            showTogglePill = true,
+                                                        showTogglePill = true,
                             onToggleDelivered = {
                                 if (!record.isReceived) {
                                     showReceivedDatePicker = true
@@ -898,8 +833,7 @@ fun BookingRecordDetailDialog(
                             rows = detailRows,
                             accentColor = sectionAccentColor,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            extraContent = if (parsedVarietyLines.isNotEmpty() || record.notes.isNotBlank()) {
+                                                        extraContent = if (parsedVarietyLines.isNotEmpty() || record.notes.isNotBlank()) {
                                 {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         if (parsedVarietyLines.isNotEmpty()) {
@@ -943,8 +877,7 @@ fun BookingRecordDetailDialog(
                             isCancelled = record.isCancelled,
                             accentColor = sectionAccentColor,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            onAddPaymentClick = { showQuickPayDialog = true },
+                                                        onAddPaymentClick = { showQuickPayDialog = true },
                             onDeleteInstallment = { idx -> installmentToDeleteIndex = idx }
                         )
                     }
@@ -975,8 +908,7 @@ fun BookingRecordDetailDialog(
                             accentColor = sectionAccentColor,
                             isDark = isDark,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop
-                        )
+                                                    )
                     }
                 }
                 }
@@ -988,8 +920,7 @@ fun BookingRecordDetailDialog(
                     isCollapsed = isLargeTitleCollapsed,
                     onBack = onDismiss,
                     hazeState = if (isMaterialLookDialog) null else detailHazeState,
-                    backdrop = detailPopupKyantBackdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
                     modifier = Modifier.align(Alignment.TopCenter)
@@ -1003,8 +934,7 @@ fun BookingRecordDetailDialog(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     hazeState = if (isMaterialLookDialog) null else detailHazeState,
-                    backdrop = detailPopupKyantBackdrop,
-                    onPrimaryClick = {
+                                        onPrimaryClick = {
                         if (remainingBalance > 0.01 && !record.isCancelled) {
                             showQuickPayDialog = true
                         } else {
@@ -1499,8 +1429,6 @@ fun BookingRecordDetailDialog(
         }
 
         CompositionLocalProvider(
-            LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
-            LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop,
             LocalAppGlassHazeState provides detailHazeState
         ) {
             MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
@@ -1512,7 +1440,6 @@ fun BookingRecordDetailDialog(
                         .then(
                             when {
                                 isMaterialLookReceipt -> Modifier.material3SoftBlurSurface(
-                                    backdrop = detailPopupKyantBackdrop,
                                     shape = popupShape,
                                     blurRadius = 26.dp,
                                     darkAlpha = 0.72f,
@@ -1524,7 +1451,6 @@ fun BookingRecordDetailDialog(
                                     ) -> Modifier
                                     .liquidGlassNav(
                                         shape = popupShape,
-                                        backdrop = detailPopupKyantBackdrop,
                                         isMenu = true,
                                         area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
                                     )
@@ -1560,8 +1486,6 @@ fun BookingRecordDetailDialog(
                                     )
                             }
                         )
-                        .onGloballyPositioned { receiptBackdropCoords.value = it }
-                        .layerBackdrop(receiptGlassBackdrop)
                 ) {
                     Column(
                         modifier = Modifier
@@ -1704,12 +1628,7 @@ fun BookingRecordDetailDialog(
         }
     }
 
-    // Share Receipt Confirmation Dialog
-    val shareReceiptVendoredBackdrop = if (receiptPreviewBitmap != null) receiptPopupVendoredBackdrop else detailPopupVendoredBackdrop
-    val shareReceiptKyantBackdrop = if (receiptPreviewBitmap != null) receiptPopupKyantBackdrop else detailPopupKyantBackdrop
     CompositionLocalProvider(
-        LocalMorphMenuBackdrop provides shareReceiptVendoredBackdrop,
-        LocalDropdownGlassBackdrop provides shareReceiptKyantBackdrop,
         LocalAppGlassHazeState provides detailHazeState
     ) {
         if (showShareReceiptConfirm) {

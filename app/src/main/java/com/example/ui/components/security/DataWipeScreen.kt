@@ -104,11 +104,8 @@ import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.LocalAppGlassHazeState
-import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.PremiumGlassAmbientBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
@@ -238,15 +235,6 @@ fun DataWipeScreen(
 
     val listState = rememberLazyListState()
     val hazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -441,12 +429,8 @@ fun DataWipeScreen(
             .iosSwipeBack(enabled = !isWiping, onBack = onBack)
             .background(paintBgColor)
     ) {
-        // Strictly closed sibling background Box for optical Liquid Glass cards.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(pageGlassBackdrop)
-                .layerBackdrop(pageCardsKyantBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -464,17 +448,13 @@ fun DataWipeScreen(
             }
         }
 
-        // Foreground capture container for top blur scrim and MorphAlertDialog backdrop.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
             CompositionLocalProvider(
                 LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop,
-                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides hazeState
             ) {
                 DisablePlatformOverscroll {
@@ -683,7 +663,6 @@ fun DataWipeScreen(
                                             onCheckedChange = { alsoEraseCloud = it },
                                             description = "Also erase from Cloud Database",
                                             activeColor = CrimsonDanger,
-                                            backdrop = pageCardsKyantBackdrop,
                                             modifier = Modifier.testTag("data_wipe_cloud_toggle")
                                         )
                                     },
@@ -725,7 +704,6 @@ fun DataWipeScreen(
             isCollapsed = isHeaderScrolled,
             onBack = { if (!isWiping) onBack() },
             hazeState = hazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "data_wipe_back_button",
@@ -800,7 +778,6 @@ fun DataWipeScreen(
         // Tiered Identity Verification Dialog (renders with real optical Liquid Glass)
         if (showAuthDialog) {
             CompositionLocalProvider(
-                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides hazeState
             ) {
                 val closeAuthDialog = {
@@ -1158,7 +1135,6 @@ fun DataWipeScreen(
         // Non-dismissible wiping progress dialog
         if (isWiping) {
             CompositionLocalProvider(
-                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides hazeState
             ) {
                 MorphAlertDialog(

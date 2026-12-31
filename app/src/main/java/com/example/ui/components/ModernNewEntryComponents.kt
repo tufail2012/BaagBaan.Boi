@@ -79,7 +79,6 @@ import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LocalAppPalette
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
-import com.example.ui.components.backdrop.Backdrop
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -91,16 +90,9 @@ private val CoralBalance = Color(0xFFF97316)
 
 /**
  * Marks a subtree (the 6 New Entry forms) as rendering in 100% solid Matte Studio mode:
- * zero custom wallpaper bleed-through, zero Liquid Glass, zero backdrop blur.
+ * zero custom wallpaper bleed-through, zero Liquid Glass, zero blur.
  */
 val LocalMatteStudioForm = staticCompositionLocalOf { false }
-
-/**
- * Non-cyclic ambient backdrop provided inside New Entry forms only when
- * Liquid Glass is active AND the user explicitly enabled [LiquidGlassArea.NEW_ENTRY_FORMS].
- * Samples a clean subtle palette gradient/orb canvas with zero custom wallpaper.
- */
-val LocalNewEntryGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
  * True only when Liquid Glass is active AND the user explicitly enabled the
@@ -462,20 +454,18 @@ fun StudioIconInputRow(
 }
 
 /**
- * 100% solid elevated Studio card surface (no Liquid Glass, no backdrop blur, no haze).
+ * 100% solid elevated Studio card surface (no Liquid Glass, no blur, no haze).
  * Subtle palette-tinted hairline border harmonizes with the active curated palette.
  */
 @Composable
 fun Modifier.modernFormCardSurface(
     shape: CornerBasedShape = appCardShape(),
-    backdrop: Backdrop? = null,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
-    val resolvedBackdrop = LocalNewEntryGlassBackdrop.current ?: backdrop
     val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
-    if (isNewEntryLiquidGlassEnabled() && resolvedBackdrop != null) {
+    if (isNewEntryLiquidGlassEnabled()) {
         val glassVeil = if (isDark || isAmoled) {
             Color(0xFF0F1420).copy(alpha = 0.36f)
         } else {
@@ -496,7 +486,6 @@ fun Modifier.modernFormCardSurface(
             .clip(shape)
             .liquidGlassNav(
                 shape = shape,
-                backdrop = resolvedBackdrop,
                 area = com.example.ui.theme.LiquidGlassArea.NEW_ENTRY_FORMS
             )
             .background(glassVeil, shape)
@@ -627,7 +616,6 @@ fun LiveBookingPassCard(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop? = null,
     serialInputTestTag: String = "serial_number_input",
     placeholderText: String = "Type serial (e.g. LP-1001)",
     modifier: Modifier = Modifier
@@ -671,7 +659,6 @@ fun LiveBookingPassCard(
             .fillMaxWidth()
             .modernFormCardSurface(
                 shape = cardShape,
-                backdrop = backdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = primaryAccent
@@ -985,7 +972,6 @@ fun ModernFormSectionCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
-    backdrop: Backdrop? = null,
     hazeState: dev.chrisbanes.haze.HazeState? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
@@ -1007,7 +993,6 @@ fun ModernFormSectionCard(
 
     val innerSpec = remember(isDark, isAmoled, primaryAccent) {
         FieldGlassSpec(
-            backdrop = null,
             hazeState = null,
             isDark = isDark,
             flat = true,
@@ -1073,7 +1058,6 @@ fun ModernFormSectionCard(
                     .fillMaxWidth()
                     .modernFormCardSurface(
                         shape = appCardShape(),
-                        backdrop = backdrop,
                         isDark = isDark,
                         isAmoled = isAmoled,
                         accentColor = primaryAccent

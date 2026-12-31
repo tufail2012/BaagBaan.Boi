@@ -52,8 +52,6 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 private val UnsavedWaEmerald = Color(0xFF25D366)
 private val UnsavedWaEmeraldDeep = Color(0xFF16A34A)
@@ -64,7 +62,7 @@ private val UnsavedWaBlue = Color(0xFF0A84FF)
  * dialog shown when sending a Digital Receipt on WhatsApp to a phone number that is
  * not saved in the user's phone Contacts (or when READ_CONTACTS is not granted).
  *
- * Uses a strictly closed in-dialog background-only sibling [layerBackdrop] so there is
+ * Renders with Material 3 / Liquid Glass / Pure Flat styling.
  * zero cross-window sampling and zero cyclic RenderNode risk.
  */
 @Composable
@@ -127,8 +125,7 @@ fun WhatsAppUnsavedReceiptDialog(
                             .size(44.dp)
                             .appLockGlassSurface(
                                 shape = CircleShape,
-                                backdrop = null,
-                                isDark = isDark,
+                                                                isDark = isDark,
                                 isAmoled = isAmoled,
                                 area = LiquidGlassArea.MENUS_AND_DIALOGS,
                                 fallbackBg = UnsavedWaEmerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
@@ -234,8 +231,7 @@ fun WhatsAppUnsavedReceiptDialog(
                                 .height(48.dp)
                                 .appLockGlassSurface(
                                     shape = RoundedCornerShape(16.dp),
-                                    backdrop = null,
-                                    isDark = isDark,
+                                                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     area = LiquidGlassArea.MENUS_AND_DIALOGS,
                                     fallbackBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.045f),
@@ -281,8 +277,7 @@ fun WhatsAppUnsavedReceiptDialog(
                                 .height(48.dp)
                                 .appLockGlassSurface(
                                     shape = RoundedCornerShape(16.dp),
-                                    backdrop = null,
-                                    isDark = isDark,
+                                                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     area = LiquidGlassArea.MENUS_AND_DIALOGS,
                                     fallbackBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f),

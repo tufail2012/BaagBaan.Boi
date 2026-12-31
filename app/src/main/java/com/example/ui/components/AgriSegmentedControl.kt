@@ -63,9 +63,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.ExpressiveSprings
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -100,8 +99,7 @@ fun AgriSegmentedControl(
     modifier: Modifier = Modifier,
     newEntryLabel: String = "New Entry",
     recordsLabel: String = "Records",
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null
+    accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val items = listOf(
         SegmentedTabEntry(title = newEntryLabel, testTag = "tab_new_entry"),
@@ -114,7 +112,6 @@ fun AgriSegmentedControl(
         onItemSelected = onModeSelected,
         hazeState = hazeState,
         accentColor = accentColor,
-        backdrop = backdrop,
         modifier = modifier
     )
 }
@@ -132,7 +129,6 @@ fun AgriSegmentedControl(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null,
     optionTestTags: List<String> = options.map { "segment_${it.lowercase().replace(' ', '_')}" },
     barHeight: Dp = 42.dp,
     fontSize: TextUnit = 13.sp,
@@ -152,7 +148,6 @@ fun AgriSegmentedControl(
         onItemSelected = onOptionSelected,
         hazeState = hazeState,
         accentColor = accentColor,
-        backdrop = backdrop,
         barHeight = barHeight,
         fontSize = fontSize,
         softWrap = softWrap,
@@ -168,7 +163,6 @@ fun LiquidGlassSegmentedSwitcher(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null,
     barHeight: Dp = 42.dp,
     fontSize: TextUnit = 13.5.sp,
     softWrap: Boolean = true
@@ -198,7 +192,6 @@ fun LiquidGlassSegmentedSwitcher(
         onSelect = onItemSelected,
         onSelectFromDrag = onItemSelected,
         testTags = items.map { it.testTag },
-        backdrop = backdrop,
         hazeState = hazeState,
         accentColor = accentColor,
         modifier = modifier.padding(vertical = 2.dp),
@@ -231,7 +224,7 @@ fun LiquidGlassSegmentedSwitcher(
  *
  * - Outer unclipped Box lets the lifted GlassSelectionPill stretch/bounce slightly past track edges.
  * - Inner clipped capsule track obeys all 3 modes:
- *   1. Liquid Glass (NAV_AND_HEADER enabled) exporting bar glass via LocalNavGlassExport into [barGlass].
+ *   1. Liquid Glass (NAV_AND_HEADER enabled) rendering via com.wexpa.liquidglass.
  *   2. Material 3 Soft Blur via material3SoftBlurSurface.
  *   3. Pure Flat solid opaque (#141416 AMOLED / surfaceContainerHigh) + hairline border.
  * - Sibling [tabRow] backdrop records the label row so GlassSelectionPill optically refracts
@@ -245,7 +238,6 @@ internal fun RealGlassPillBar(
     onSelect: (Int) -> Unit,
     onSelectFromDrag: (Int) -> Unit = onSelect,
     testTags: List<String>,
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     accentColor: Color,
     modifier: Modifier = Modifier,
@@ -355,11 +347,7 @@ internal fun RealGlassPillBar(
         !isMaterialLook &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
     val isPureFlat = !isMaterialLook && !navGlassEnabled
-
-    val scrollGlass = LocalScrollGlassSource.current
-    // Prefer the explicitly passed sibling page backdrop to guarantee zero cycles.
-    val pageBackdrop: Backdrop? = backdrop ?: scrollGlass?.combined
-    val useGlass = navGlassEnabled && isGlassSupported() && pageBackdrop != null
+    val useGlass = navGlassEnabled && isGlassSupported()
 
     val config = LocalLiquidGlassConfig.current
     val pillShape = remember { RoundedCornerShape(percent = 50) }
@@ -373,8 +361,6 @@ internal fun RealGlassPillBar(
         DisplayPreferences.MAX_ANIMATION_SPEED
     )
     motion.stiffnessScale = (DisplayPreferences.motionStyle.stiffnessMultiplier * animSpeed * animSpeed).coerceAtLeast(0.4f)
-    val barGlass = rememberLayerBackdrop()
-    val tabRow = rememberLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex.coerceIn(0, itemCount - 1)) }
@@ -422,53 +408,57 @@ internal fun RealGlassPillBar(
             .fillMaxWidth()
             .height(barHeight)
     ) {
-        CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
-            Box(
+        val segmentedGlass = remember(config.surfaceTintColor, config.surfaceOpacity) {
+            val base = WexpaGlass.Clear
+            if (config.surfaceTintColor != Color.Unspecified &&
+                config.surfaceTintColor.alpha > 0f &&
+                config.surfaceOpacity > 0.01f
+            ) {
+                base.tint(config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f)))
+            } else {
+                base
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(pillShape)
+                .then(
+                    when {
+                        useGlass -> Modifier
+                            .glassEffect(segmentedGlass, pillShape)
+                            .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
+                        isMaterialLook -> Modifier.material3SoftBlurSurface(
+                            shape = pillShape,
+                            blurRadius = 20.dp,
+                            darkAlpha = 0.62f,
+                            lightAlpha = 0.70f
+                        )
+                        else -> Modifier
+                            .background(flatTrackBg, pillShape)
+                            .border(0.75.dp, flatTrackBorder, pillShape)
+                    }
+                )
+                .padding(padDp)
+        ) {
+            if (showPill && (!useGlass || motion.isFlat)) {
+                FlatSelectionPill(
+                    color = accentColor,
+                    isGlassMode = useGlass,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .pillPlacement(
+                            center = { pillCenterInRow(motion.position) },
+                            size = { motion.liveSize(restSize, segLiftedSize) },
+                        ),
+                )
+            }
+
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(pillShape)
-                    .then(
-                        when {
-                            useGlass && pageBackdrop != null -> Modifier
-                                .navLiquidGlass(
-                                    shape = pillShape,
-                                    backdrop = pageBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
-                            isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                backdrop = pageBackdrop,
-                                shape = pillShape,
-                                blurRadius = 20.dp,
-                                darkAlpha = 0.62f,
-                                lightAlpha = 0.70f
-                            )
-                            else -> Modifier
-                                .background(flatTrackBg, pillShape)
-                                .border(0.75.dp, flatTrackBorder, pillShape)
-                        }
-                    )
-                    .padding(padDp)
-            ) {
-                if (showPill && (!useGlass || motion.isFlat)) {
-                    FlatSelectionPill(
-                        color = accentColor,
-                        isGlassMode = useGlass,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, segLiftedSize) },
-                            ),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { rowSize = it }
-                        .then(if (useGlass) Modifier.layerBackdrop(tabRow) else Modifier)
-                        .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
+                    .onSizeChanged { rowSize = it }
+                    .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
                             if (itemCount <= 1 || segWidthPx <= 0f) return@pointerInput
                             detectScrollSafePillDrag(
                                 count = itemCount,
@@ -543,15 +533,11 @@ internal fun RealGlassPillBar(
                     }
                 }
             }
-        }
 
-        if (useGlass && pageBackdrop != null && showPill && !motion.isFlat) {
+        if (useGlass && showPill && !motion.isFlat) {
             GlassSelectionPill(
                 motion = motion,
                 fillColor = indicatorColor,
-                page = pageBackdrop,
-                barGlass = barGlass,
-                tabRow = tabRow,
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(

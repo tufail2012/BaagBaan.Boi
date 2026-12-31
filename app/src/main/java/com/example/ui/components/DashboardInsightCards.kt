@@ -55,7 +55,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**
@@ -67,8 +66,7 @@ internal fun GardenPlanningProgressCard(
     gardenSitesCount: Int,
     totalKanalArea: Double,
     trellisDoneCount: Int,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onOpenGardenPlanning: () -> Unit,
     modifier: Modifier = Modifier
@@ -101,8 +99,7 @@ internal fun GardenPlanningProgressCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -265,8 +262,7 @@ internal fun GardenPlanningProgressCard(
 @Composable
 internal fun TopPendingDuesCard(
     topDues: List<TopDueItem>,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onViewAll: () -> Unit,
     modifier: Modifier = Modifier
@@ -284,8 +280,7 @@ internal fun TopPendingDuesCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -462,8 +457,7 @@ internal fun TopPendingDuesCard(
 @Composable
 internal fun TopVarietiesLeaderboardCard(
     varieties: List<VarietyStat>,
-    backdrop: Backdrop?,
-    accentColor: Color,
+        accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier
@@ -483,8 +477,7 @@ internal fun TopVarietiesLeaderboardCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -615,8 +608,7 @@ internal fun TopVarietiesLeaderboardCard(
 @Composable
 internal fun RecentBookingsFeedCard(
     feedItems: List<RecentFeedItem>,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onOpenCategory: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -634,8 +626,7 @@ internal fun RecentBookingsFeedCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -792,8 +783,7 @@ internal fun DeliveryReadinessCard(
     accent: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
-    onOpenRecords: () -> Unit,
+        onOpenRecords: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
@@ -836,8 +826,7 @@ internal fun DeliveryReadinessCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -1077,8 +1066,7 @@ internal fun TopVillagesLeaderboardCard(
     accent: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier
+        modifier: Modifier = Modifier
 ) {
     val cardShape = appCardShape()
     val badgeShape = appSmallShape()
@@ -1100,8 +1088,7 @@ internal fun TopVillagesLeaderboardCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )

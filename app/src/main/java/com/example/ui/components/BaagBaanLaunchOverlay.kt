@@ -41,15 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.ui.AppThemeMode
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.effects.vibrancy
-import com.example.ui.components.backdrop.highlight.Highlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -173,12 +166,6 @@ fun BaagBaanLaunchOverlay(
     }
 
     val baseBackdropColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val launchBackdrop = rememberLayerBackdrop(
-        onDraw = {
-            drawRect(baseBackdropColor)
-            drawContent()
-        }
-    )
 
     val backgroundBrush = remember(accentColor, isDark, isAmoled) {
         if (isAmoled) {
@@ -224,7 +211,6 @@ fun BaagBaanLaunchOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (useRealLaunchGlass) Modifier.layerBackdrop(launchBackdrop) else Modifier)
                 .background(backgroundBrush)
         ) {
             // Subtle radial shimmer glow + secondary highlight orb for rich lens refraction
@@ -275,41 +261,15 @@ fun BaagBaanLaunchOverlay(
             modifier = Modifier.padding(horizontal = 32.dp)
         ) {
             val badgeSurfaceModifier = if (useRealLaunchGlass) {
-                Modifier.drawBackdrop(
-                    backdrop = launchBackdrop,
-                    shape = { badgeShape },
-                    effects = {
-                        vibrancy()
-                        blur(radius = 3.dp.toPx(), edgeTreatment = TileMode.Clamp)
-                        val k = lensProgress.value.coerceIn(0.2f, 1.3f)
-                        lens(
-                            refractionHeight = (16.dp * k).toPx(),
-                            refractionAmount = (32.dp * k).toPx(),
-                            depthEffect = true,
-                            chromaticAberration = true
-                        )
-                    },
-                    highlight = {
-                        Highlight(
-                            width = 1.25.dp,
-                            alpha = if (isDark || isAmoled) 0.82f else 0.92f,
-                            style = HighlightStyle.Default(color = Color.White)
-                        )
-                    },
-                    shadow = {
-                        Shadow(
-                            radius = 18.dp,
-                            offset = DpOffset(0.dp, 8.dp),
-                            color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.48f else 0.16f)
-                        )
-                    },
-                    onDrawSurface = {
-                        drawRect(
+                Modifier
+                    .glassEffect(
+                        WexpaGlass.Regular.tint(
                             if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
                             else Color.White.copy(alpha = 0.30f)
-                        )
-                    }
-                )
+                        ),
+                        badgeShape
+                    )
+                    .border(1.dp, badgeBorderBrush, badgeShape)
             } else {
                 Modifier
                     .clip(badgeShape)

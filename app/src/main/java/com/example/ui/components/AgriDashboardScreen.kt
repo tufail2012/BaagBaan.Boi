@@ -78,8 +78,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -257,17 +255,8 @@ fun AgriDashboardScreen(
     // Greeting memoized once per composition
     val greeting = remember { timeOfDayGreeting() }
 
-    // Backdrop pipeline (strictly non-cyclic: background sibling -> dashboardBackdrop; parent -> dashboardHeaderBackdrop)
+    // Background color aligned with AMOLED/Dark/Light theme
     val baseBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(baseBgColor) {
-        {
-            drawRect(baseBgColor)
-            drawContent()
-        }
-    }
-    val dashboardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredDashboardBackdrop = dashboardBackdrop
-    val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -287,18 +276,16 @@ fun AgriDashboardScreen(
             .background(baseBgColor)
             .testTag("orchard_command_center_dashboard")
     ) {
-        // Parent layer captured into hazeSource + headerBackdrop for the floating capsule header & scroll scrim
+        // Parent layer captured into hazeSource for the floating capsule header & scroll scrim
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = effectiveHazeState)
-                .layerBackdrop(dashboardHeaderBackdrop)
         ) {
-            // Childless sibling background recorded ONLY into dashboardBackdrop (zero cycles)
+            // Childless sibling background
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(dashboardBackdrop)
             ) {
                 DashboardAtmosphereCanvas(
                     accentColor = dashboardAccent,
@@ -363,7 +350,6 @@ fun AgriDashboardScreen(
                             onSelect = { selectedTimeRange = it },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredDashboardBackdrop,
                             containerTestTag = "dashboard_time_range_pill",
                             modifier = Modifier.iosListEntrance(index = 1, key = "dash_range")
                         )
@@ -375,7 +361,6 @@ fun AgriDashboardScreen(
                             SmartLowStockAlertStrip(
                                 outOfStockCount = outOfStockCount,
                                 lowStockCount = lowStockCount,
-                                backdrop = dashboardBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onTapRestock = {
@@ -396,7 +381,6 @@ fun AgriDashboardScreen(
                         ) {
                             HeroFinancialHealthCard(
                                 snapshot = snapshot,
-                                backdrop = dashboardBackdrop,
                                 accentColor = dashboardAccent,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
@@ -415,7 +399,6 @@ fun AgriDashboardScreen(
                         ) {
                             PayFlowUdhaarSnapshotCard(
                                 snapshot = payFlowSnapshot,
-                                backdrop = dashboardBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onOpenPayFlow = { onNavigateToPayFlow?.invoke() }
@@ -435,7 +418,6 @@ fun AgriDashboardScreen(
                                     selectedServiceName = if (selectedServiceName == clicked) null else clicked
                                 },
                                 onOpenService = { service -> onNavigateToCategory?.invoke(service) },
-                                backdrop = dashboardBackdrop,
                                 accentColor = dashboardAccent,
                                 isDark = isDark,
                                 isAmoled = isAmoled
@@ -457,7 +439,6 @@ fun AgriDashboardScreen(
                                 onOpenQrScan = { onNavigateToQrCode?.invoke() },
                                 onOpenGardenPlan = { onNavigateToCalendar?.invoke() ?: onNavigateToCategory?.invoke("Garden Planning") },
                                 onOpenNewEntry = { onNavigateToCategory?.invoke("Local Plants") },
-                                backdrop = dashboardBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onExportPnlPdf = triggerPnlPdfExport,
@@ -479,7 +460,6 @@ fun AgriDashboardScreen(
                                 accent = dashboardAccent,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = dashboardBackdrop,
                                 onOpenRecords = { onNavigateToCategory?.invoke("Local Plants") }
                             )
                         }
@@ -497,7 +477,6 @@ fun AgriDashboardScreen(
                                 gardenSitesCount = snapshot.gardenSitesCount,
                                 totalKanalArea = snapshot.totalKanalArea,
                                 trellisDoneCount = snapshot.trellisDoneCount,
-                                backdrop = dashboardBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onOpenGardenPlanning = { onNavigateToCategory?.invoke("Garden Planning") }
@@ -509,7 +488,6 @@ fun AgriDashboardScreen(
                     item(key = "top_pending_dues", contentType = "top_pending_dues") {
                         TopPendingDuesCard(
                             topDues = snapshot.topDues,
-                            backdrop = dashboardBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onViewAll = { onNavigateToPaymentReminders?.invoke() }
@@ -520,7 +498,6 @@ fun AgriDashboardScreen(
                     item(key = "top_varieties", contentType = "top_varieties") {
                         TopVarietiesLeaderboardCard(
                             varieties = snapshot.topVarieties,
-                            backdrop = dashboardBackdrop,
                             accentColor = dashboardAccent,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -533,8 +510,7 @@ fun AgriDashboardScreen(
                             villages = snapshot.topVillages,
                             accent = dashboardAccent,
                             isDark = isDark,
-                            isAmoled = isAmoled,
-                            backdrop = dashboardBackdrop
+                            isAmoled = isAmoled
                         )
                     }
 
@@ -542,7 +518,6 @@ fun AgriDashboardScreen(
                     item(key = "recent_bookings", contentType = "recent_bookings") {
                         RecentBookingsFeedCard(
                             feedItems = snapshot.recentFeed,
-                            backdrop = dashboardBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onOpenCategory = { service -> onNavigateToCategory?.invoke(service) }
@@ -566,7 +541,6 @@ fun AgriDashboardScreen(
                 onBack()
             },
             hazeState = effectiveHazeState,
-            backdrop = dashboardHeaderBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "dashboard_back_button",
@@ -665,7 +639,6 @@ private fun DashboardAtmosphereCanvas(
 private fun SmartLowStockAlertStrip(
     outOfStockCount: Int,
     lowStockCount: Int,
-    backdrop: com.example.ui.components.backdrop.Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     onTapRestock: () -> Unit,
@@ -688,7 +661,6 @@ private fun SmartLowStockAlertStrip(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
                 shape = shape,
                 isDark = isDark,
                 isAmoled = isAmoled

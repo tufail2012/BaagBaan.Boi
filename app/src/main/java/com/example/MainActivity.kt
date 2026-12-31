@@ -24,8 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -292,15 +290,6 @@ class MainActivity : FragmentActivity() {
                     } else {
                         androidx.compose.material3.MaterialTheme.colorScheme.background
                     }
-                    val rootDialogOnDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-                        androidx.compose.runtime.remember(rootBgColor) {
-                            {
-                                drawRect(rootBgColor)
-                                drawContent()
-                            }
-                        }
-                    val rootDialogBackdrop = rememberLayerBackdrop(onDraw = rootDialogOnDraw)
-                    val magnifierBackdrop = rememberLayerBackdrop(onDraw = rootDialogOnDraw)
                     val inWindowDialogHost = androidx.compose.runtime.remember {
                         com.example.ui.components.InWindowDialogHostState()
                     }
@@ -319,20 +308,16 @@ class MainActivity : FragmentActivity() {
                         animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                         label = "SheetPushBackProgress"
                     )
-                    val activeToastState by com.example.ui.components.LiquidGlassToastController.currentToast.collectAsState()
                     val useShayannGlassHost =
                         com.example.ui.theme.LiquidGlassPreference.enabled &&
                             !com.example.ui.theme.MaterialLookPreference.enabled
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
-                        com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop,
+                        com.example.ui.components.LocalInWindowGlassHostAvailable provides useShayannGlassHost,
                         com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController,
                         com.example.ui.components.LocalSheetPushBackState provides sheetPushBackState
                     ) {
                         val rootHostContent: @Composable () -> Unit = {
-                            val hasActiveInWindowDialog = inWindowDialogHost.entries.isNotEmpty()
-                            val hasActiveMagnifier = glassMagnifierController.isVisible
-                            val hasActiveToast = activeToastState != null
                             val pushBackFrameColor = if (pushBackProgress > 0.005f) {
                                 if (effectiveIsDark || effectiveIsAmoled) Color.Black
                                 else Color.Black.copy(alpha = 0.22f * pushBackProgress)
@@ -344,13 +329,6 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(pushBackFrameColor)
-                                    .then(
-                                        if (hasActiveMagnifier) {
-                                            Modifier.layerBackdrop(magnifierBackdrop)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -366,13 +344,6 @@ class MainActivity : FragmentActivity() {
                                                 shape = RoundedCornerShape((26f * pushBackProgress).dp)
                                             }
                                         }
-                                        .then(
-                                            if (hasActiveInWindowDialog || hasActiveToast) {
-                                                Modifier.layerBackdrop(rootDialogBackdrop)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
                                 ) {
                                     AgriCropMainScreen(
                                         viewModel = cropViewModel,
@@ -401,7 +372,6 @@ class MainActivity : FragmentActivity() {
                             }
                             com.example.ui.components.GlassTextMagnifierOverlay(
                                 controller = glassMagnifierController,
-                                backdrop = magnifierBackdrop,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .zIndex(200f)

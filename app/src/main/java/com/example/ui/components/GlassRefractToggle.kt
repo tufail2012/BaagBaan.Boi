@@ -29,13 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
-import com.example.ui.components.backdrop.Backdrop
 
 private val TOUCH_WIDTH = 64.dp
 private val TOUCH_HEIGHT = 48.dp
@@ -59,7 +56,6 @@ fun GlassRefractToggle(
     description: String? = null,
     activeColor: Color = Color(0xFF34C759),
     inactiveColor: Color = Color(0xFF787880).copy(alpha = 0.36f),
-    backdrop: Backdrop? = null,
 ) {
     if (!isGlassSupported() || !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
@@ -117,8 +113,6 @@ fun GlassRefractToggle(
     }
 
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-    val trackBackdrop = rememberLayerBackdrop()
-    val vendoredBackdrop = backdrop
 
     val onThumbRelease: (Float) -> Float = { releasedFraction ->
         holdPressOnRelease = false
@@ -168,7 +162,6 @@ fun GlassRefractToggle(
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(width = TRACK_WIDTH, height = TRACK_HEIGHT)
-                .layerBackdrop(trackBackdrop)
                 .clip(capsuleShape)
                 .drawBehind {
                     val fraction = thumbState.animatedValue
@@ -185,8 +178,6 @@ fun GlassRefractToggle(
             enabled = enabled,
             reduceMotion = reduceMotion,
             velocityDivisor = TOGGLE_VELOCITY_DIVISOR,
-            backdrop = vendoredBackdrop,
-            trackBackdrop = trackBackdrop,
             trackScaleMax = TOGGLE_TRACK_SCALE_MAX,
             lensHeight = TOGGLE_LENS_HEIGHT,
             lensAmount = TOGGLE_LENS_AMOUNT,

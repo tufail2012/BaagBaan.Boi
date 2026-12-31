@@ -100,9 +100,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.MessageTemplate
 import com.example.data.MessageTemplateRepository
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.haptics.Haptic
@@ -162,14 +159,6 @@ fun MessageTemplateManagerScreen(
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val templateListState = rememberLazyListState()
     val templateHazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isTemplateCollapsed by rememberIsLargeTitleCollapsed(templateListState)
     val searchPillShape = RoundedCornerShape(percent = 50)
     val cardShape = RoundedCornerShape(20.dp)
@@ -186,14 +175,11 @@ fun MessageTemplateManagerScreen(
                 .fillMaxSize()
                 .background(paintBgColor)
                 .hazeSource(state = templateHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -207,8 +193,7 @@ fun MessageTemplateManagerScreen(
                 }
             }
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES
             ) {
             LazyColumn(
                 state = templateListState,
@@ -461,8 +446,7 @@ fun MessageTemplateManagerScreen(
             isCollapsed = isTemplateCollapsed,
             onBack = onNavigateBack,
             hazeState = templateHazeState,
-            backdrop = headerBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "back_button_templates",
             modifier = Modifier.align(Alignment.TopCenter)

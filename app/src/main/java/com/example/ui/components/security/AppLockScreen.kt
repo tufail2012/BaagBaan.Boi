@@ -87,9 +87,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 
 /**
@@ -100,7 +97,6 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun Modifier.appLockGlassSurface(
     shape: CornerBasedShape,
-    backdrop: LayerBackdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS,
@@ -114,11 +110,10 @@ internal fun Modifier.appLockGlassSurface(
     val useRealGlass = LiquidGlassPreference.enabled &&
         !isMaterialLook &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(area) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(area)
 
     return when {
-        useRealGlass && backdrop != null -> {
+        useRealGlass -> {
             val rimBrush = if (accentBorder != null) {
                 Brush.verticalGradient(colors = listOf(accentBorder, accentBorder.copy(alpha = 0.55f)))
             } else {
@@ -134,16 +129,14 @@ internal fun Modifier.appLockGlassSurface(
                 .clip(shape)
                 .liquidGlassNav(
                     shape = shape,
-                    backdrop = backdrop,
                     isMenu = isMenu,
                     area = area
                 )
                 .border(width = if (accentBorder != null) 1.25.dp else 0.85.dp, brush = rimBrush, shape = shape)
         }
-        isMaterialLook && backdrop != null -> {
+        isMaterialLook -> {
             this
                 .material3SoftBlurSurface(
-                    backdrop = backdrop,
                     shape = shape,
                     blurRadius = 22.dp,
                     darkAlpha = 0.66f,
@@ -292,14 +285,6 @@ fun AppLockScreen(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else pageBg
-    val appLockPaintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val appLockBackdrop = rememberLayerBackdrop(onDraw = appLockPaintBackdrop)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -310,11 +295,8 @@ fun AppLockScreen(
             }
             .background(paintBgColor)
     ) {
-        // Strictly CLOSED background-only sibling Box feeding appLockBackdrop (zero cyclic RenderNode risk)
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(appLockBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -362,7 +344,6 @@ fun AppLockScreen(
                         }
                         .appLockGlassSurface(
                             shape = CircleShape,
-                            backdrop = appLockBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             fallbackBg = if (isUnlockingSuccess) LockEmerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else emblemBg,
@@ -410,7 +391,6 @@ fun AppLockScreen(
                             modifier = Modifier
                                 .appLockGlassSurface(
                                     shape = CircleShape,
-                                    backdrop = appLockBackdrop,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     fallbackBg = LockErrorRed.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
@@ -463,7 +443,6 @@ fun AppLockScreen(
                                         .size(104.dp)
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = appLockBackdrop,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = emblemBg,
@@ -490,7 +469,6 @@ fun AppLockScreen(
                                         .minimumInteractiveComponentSize()
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = appLockBackdrop,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
@@ -538,8 +516,7 @@ fun AppLockScreen(
                                 isSuccess = isUnlockingSuccess,
                                 onBiometricClick = if (BiometricHelper.isBiometricAvailable(context)) {
                                     { if (!isUnlockingSuccess) triggerBiometricPrompt() }
-                                } else null,
-                                backdrop = appLockBackdrop
+                                } else null
                             )
                         }
 
@@ -558,8 +535,7 @@ fun AppLockScreen(
                                     }
                                 },
                                 isError = isPatternError,
-                                errorMessage = errorMessage,
-                                backdrop = appLockBackdrop
+                                errorMessage = errorMessage
                             )
                         }
 
@@ -580,8 +556,7 @@ fun AppLockScreen(
                                         errorMessage = "Incorrect password"
                                     }
                                 },
-                                errorMessage = errorMessage,
-                                backdrop = appLockBackdrop
+                                errorMessage = errorMessage
                             )
                         }
                     }
@@ -602,7 +577,6 @@ fun AppLockScreen(
                         .morphMenuTriggerRecoil(controller = methodPickerRecoil)
                         .appLockGlassSurface(
                             shape = CircleShape,
-                            backdrop = appLockBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             area = LiquidGlassArea.NAV_AND_HEADER,

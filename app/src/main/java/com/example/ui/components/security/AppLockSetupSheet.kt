@@ -91,9 +91,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 private val SetupBlue = Color(0xFF0A84FF)
 private val SetupPurple = Color(0xFF5E5CE6)
@@ -217,7 +214,6 @@ fun AppLockSetupSheet(
                                 .padding(4.dp)
                                 .appLockGlassSurface(
                                     shape = CircleShape,
-                                    backdrop = null,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     fallbackBg = cardBg,
@@ -255,7 +251,6 @@ fun AppLockSetupSheet(
                             .padding(4.dp)
                             .appLockGlassSurface(
                                 shape = CircleShape,
-                                backdrop = null,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 fallbackBg = cardBg,
@@ -306,8 +301,7 @@ fun AppLockSetupSheet(
                                         .fillMaxWidth()
                                         .appLockGlassSurface(
                                             shape = cardShape,
-                                            backdrop = null,
-                                            isDark = isDark,
+                                                    isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = cardBg,
                                             fallbackBorder = cardBorder
@@ -419,7 +413,6 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 errorMessage = pinError,
-                                backdrop = null
                             )
                         }
                     }
@@ -454,7 +447,6 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 errorMessage = pinError,
-                                backdrop = null
                             )
                         }
                     }
@@ -486,7 +478,6 @@ fun AppLockSetupSheet(
                                 },
                                 isError = isPatternError,
                                 errorMessage = patternError,
-                                backdrop = null
                             )
                         }
                     }
@@ -518,7 +509,6 @@ fun AppLockSetupSheet(
                                 },
                                 isError = isPatternError,
                                 errorMessage = patternError,
-                                backdrop = null
                             )
                         }
                     }
@@ -547,7 +537,6 @@ fun AppLockSetupSheet(
                                 isError = !passwordError.isNullOrBlank(),
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = null,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -570,8 +559,7 @@ fun AppLockSetupSheet(
                                     .height(50.dp)
                                     .appLockGlassSurface(
                                         shape = CircleShape,
-                                        backdrop = null,
-                                        isDark = isDark,
+                                            isDark = isDark,
                                         isAmoled = isAmoled,
                                         fallbackBg = if (continueEnabled) accentColor else accentColor.copy(alpha = 0.35f),
                                         fallbackBorder = Color.White.copy(alpha = 0.22f),
@@ -629,7 +617,6 @@ fun AppLockSetupSheet(
                                 isError = !passwordError.isNullOrBlank(),
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = null,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -652,8 +639,7 @@ fun AppLockSetupSheet(
                                     .height(50.dp)
                                     .appLockGlassSurface(
                                         shape = CircleShape,
-                                        backdrop = null,
-                                        isDark = isDark,
+                                            isDark = isDark,
                                         isAmoled = isAmoled,
                                         fallbackBg = if (confirmEnabled) accentColor else accentColor.copy(alpha = 0.35f),
                                         fallbackBorder = Color.White.copy(alpha = 0.22f),
@@ -764,7 +750,6 @@ private fun SetupPasswordField(
     isError: Boolean,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: LayerBackdrop?,
     accentColor: Color,
     primaryText: Color,
     secondaryText: Color,
@@ -790,7 +775,6 @@ private fun SetupPasswordField(
             .height(54.dp)
             .appLockGlassSurface(
                 shape = fieldShape,
-                backdrop = backdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 fallbackBg = bg,

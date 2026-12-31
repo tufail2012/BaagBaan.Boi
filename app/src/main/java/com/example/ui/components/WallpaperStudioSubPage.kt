@@ -111,7 +111,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
@@ -124,8 +123,6 @@ import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.WallpaperScopePreferences
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appMediumShape
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -241,16 +238,7 @@ fun WallpaperStudioSubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
 
     Box(
         modifier = modifier
@@ -262,14 +250,11 @@ fun WallpaperStudioSubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Strictly closed sibling background layer for optical Liquid Glass cards, toggles & sliders.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -283,8 +268,7 @@ fun WallpaperStudioSubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
                 DisablePlatformOverscroll {
                     Column(
@@ -332,8 +316,7 @@ fun WallpaperStudioSubPage(
                                         },
                                         modifier = Modifier.testTag("custom_bg_enabled_switch"),
                                         description = "Enable Custom Wallpaper",
-                                        activeColor = currentAccentColor,
-                                        backdrop = controlsBackdrop
+                                        activeColor = currentAccentColor
                                     )
                                 },
                                 onClick = {
@@ -682,7 +665,6 @@ fun WallpaperStudioSubPage(
                                     valueRange = 0f..24f,
                                     enabled = wallpaperEnabled,
                                     activeColor = currentAccentColor,
-                                    backdrop = controlsBackdrop,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("wallpaper_blur_slider")
@@ -722,7 +704,6 @@ fun WallpaperStudioSubPage(
                                     valueRange = 0f..0.75f,
                                     enabled = wallpaperEnabled,
                                     activeColor = currentAccentColor,
-                                    backdrop = controlsBackdrop,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("wallpaper_dim_slider")
@@ -872,8 +853,7 @@ fun WallpaperStudioSubPage(
                                             enabled = wallpaperEnabled,
                                             modifier = Modifier.testTag("wallpaper_scope_${screen.key}"),
                                             description = screen.label,
-                                            activeColor = currentAccentColor,
-                                            backdrop = controlsBackdrop
+                                            activeColor = currentAccentColor
                                         )
                                     },
                                     onClick = {
@@ -898,7 +878,6 @@ fun WallpaperStudioSubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "wallpaper_studio_back_button",

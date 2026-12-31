@@ -176,11 +176,6 @@ import com.example.util.isCancelledBooking
 import com.example.util.rememberScrollHapticFeedback
 import com.example.util.replaceVarietySpellingInCropRecord
 import com.example.util.varietyQuantityRowsForRecords
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -226,8 +221,6 @@ fun FarmerRecordsScreen(
     modifier: Modifier = Modifier,
     pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null,
-    contentBackdrop: LayerBackdrop? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {}
 ) {
@@ -242,14 +235,6 @@ fun FarmerRecordsScreen(
     val bottomBarMorphOwner = remember { Any() }
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
-    val recordsBackdrop = backdrop
-    val localRecordsScrollBackdrop = rememberLayerBackdrop()
-    val floatingControlsBackdrop: Backdrop? = if (recordsBackdrop != null) {
-        rememberCombinedBackdrop(recordsBackdrop, localRecordsScrollBackdrop)
-    } else {
-        localRecordsScrollBackdrop
-    }
-    val fabEffectiveBackdrop = floatingControlsBackdrop
 
     val allRecords by viewModel.allRecords.collectAsState()
     val records by viewModel.filteredRecords.collectAsState()
@@ -725,8 +710,7 @@ fun FarmerRecordsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(localRecordsScrollBackdrop)
-            ) {
+                    ) {
                 val recordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -767,8 +751,7 @@ fun FarmerRecordsScreen(
                                     title = bookTitle,
                                     count = displayedRecords.size,
                                     hazeState = effectiveHazeState,
-                                    backdrop = recordsBackdrop,
-                                    isSummaryCollapsed = isSummaryCollapsed,
+                                                                        isSummaryCollapsed = isSummaryCollapsed,
                                     onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
                                     onShareBookSummary = { showExportSheet = true }
                                 )
@@ -785,8 +768,7 @@ fun FarmerRecordsScreen(
                                     isDark = isDark,
                                     testTagPrefix = "crop_search",
                                     hazeState = effectiveHazeState,
-                                    backdrop = recordsBackdrop,
-                                    showInlineSearchBox = false,
+                                                                        showInlineSearchBox = false,
                                     leadingFilterContent = if (showRootstockFilter) {
                                         {
                                             RootstockFilterDropdown(
@@ -797,8 +779,7 @@ fun FarmerRecordsScreen(
                                                 isAmoled = isAmoled,
                                                 testTagPrefix = "crop_rootstock_filter",
                                                 hazeState = effectiveHazeState,
-                                                backdrop = recordsBackdrop
-                                            )
+                                                                                            )
                                         }
                                     } else null
                                 )
@@ -822,8 +803,7 @@ fun FarmerRecordsScreen(
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             accentColor = paletteColor,
-                                            backdrop = recordsBackdrop,
-                                            onExpandClick = {
+                                                                                        onExpandClick = {
                                                 haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
                                                 isSummaryCollapsed = false
                                             }
@@ -838,8 +818,7 @@ fun FarmerRecordsScreen(
                                             isDark = isDark,
                                             paletteAccent = paletteColor,
                                             hazeState = effectiveHazeState,
-                                            backdrop = recordsBackdrop,
-                                            activeFilterKey = activeChipKey,
+                                                                                        activeFilterKey = activeChipKey,
                                             paidCount = quickStatusCounts.paid,
                                             advanceCount = quickStatusCounts.partial,
                                             pendingCount = quickStatusCounts.pendingDue,
@@ -948,8 +927,7 @@ fun FarmerRecordsScreen(
                                         accentColor = paletteColor,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
-                                        backdrop = recordsBackdrop,
-                                        testTagPrefix = "records"
+                                                                                testTagPrefix = "records"
                                     )
                                 }
                             }
@@ -1046,8 +1024,7 @@ fun FarmerRecordsScreen(
                                             inSelectionMode = inSelectionMode,
                                             onToggleSelect = { toggleSelectRecord(record.id) },
                                             onOpenDetail = { viewModel.openCropRecordDetail(record) },
-                                            backdrop = recordsBackdrop,
-                                            paletteColor = paletteColor
+                                                                                        paletteColor = paletteColor
                                         )
                                     } else {
                                         SwipeableRecordItem(
@@ -1132,8 +1109,7 @@ fun FarmerRecordsScreen(
                                                 },
                                                 onDelete = { recordToDelete = record },
                                                 onOpenDetail = { viewModel.openCropRecordDetail(record) },
-                                                backdrop = recordsBackdrop,
-                                                paletteColor = paletteColor
+                                                                                                paletteColor = paletteColor
                                             )
                                         }
                                     }
@@ -1161,8 +1137,7 @@ fun FarmerRecordsScreen(
                     newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                     recordsLabel = "Records (${displayedRecords.size})",
                     accentColor = paletteColor,
-                    backdrop = floatingControlsBackdrop,
-                    modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth()
                 )
 
                 if (isPruning) {
@@ -1171,8 +1146,7 @@ fun FarmerRecordsScreen(
                         onSelectSubTab = { viewModel.selectPruningSubTab(it) },
                         accentColor = paletteColor,
                         hazeState = rawHazeState,
-                        backdrop = floatingControlsBackdrop,
-                        modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth()
                     )
                 } else if (isRootstocks) {
                     RootstockSubTabs(
@@ -1183,8 +1157,7 @@ fun FarmerRecordsScreen(
                         },
                         accentColor = paletteColor,
                         hazeState = rawHazeState,
-                        backdrop = floatingControlsBackdrop,
-                        modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -1196,7 +1169,6 @@ fun FarmerRecordsScreen(
             val currentBookTitleName by rememberUpdatedState(bookTitleName)
             val currentQuantityUnitLabel by rememberUpdatedState(quantityUnitLabel)
             val currentBusinessInfo by rememberUpdatedState(businessInfo)
-            val currentFabBackdrop by rememberUpdatedState(fabEffectiveBackdrop)
             val currentPaletteColor by rememberUpdatedState(paletteColor)
             val currentIsDark by rememberUpdatedState(isDark)
             val currentIsAmoled by rememberUpdatedState(isAmoled)
@@ -1244,8 +1216,7 @@ fun FarmerRecordsScreen(
                             },
                             onDeleteSelected = { showBulkDeleteConfirm = true },
                             onExitSelection = { selectedIds = emptySet() },
-                            backdrop = currentFabBackdrop,
-                            accentColor = currentPaletteColor,
+                                                        accentColor = currentPaletteColor,
                             isDark = currentIsDark,
                             isAmoled = currentIsAmoled
                         )
@@ -1308,8 +1279,7 @@ fun FarmerRecordsScreen(
                         },
                         onDeleteSelected = { showBulkDeleteConfirm = true },
                         onExitSelection = { selectedIds = emptySet() },
-                        backdrop = fabEffectiveBackdrop,
-                        accentColor = paletteColor,
+                                                accentColor = paletteColor,
                         isDark = isDark,
                         isAmoled = isAmoled
                     )
@@ -1328,8 +1298,7 @@ fun FarmerRecordsScreen(
                     accentColor = paletteColor,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = fabEffectiveBackdrop,
-                    hazeState = effectiveHazeState,
+                                        hazeState = effectiveHazeState,
                     fabTestTag = "fab_add_crop_record",
                     testTagPrefix = "crop_search",
                     placeholderText = "Search name, phone, village, serial...",
@@ -1362,8 +1331,7 @@ fun FarmerRecordsScreen(
                     accentColor = paletteColor,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = fabEffectiveBackdrop,
-                    hazeState = effectiveHazeState,
+                                        hazeState = effectiveHazeState,
                     testTag = "crop_scroll_to_top_btn"
                 )
             }
@@ -1875,7 +1843,6 @@ private fun FarmerRecordCard(
     onRepeatBooking: () -> Unit = {},
     onDelete: () -> Unit,
     onOpenDetail: () -> Unit,
-    backdrop: Backdrop? = null,
     paletteColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val context = LocalContext.current
@@ -1961,7 +1928,6 @@ private fun FarmerRecordCard(
             }
             .expressiveExpand()
             .recordsCardSurface(
-                backdrop = backdrop,
                 shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,

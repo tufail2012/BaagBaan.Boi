@@ -89,7 +89,6 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.Backdrop
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -144,7 +143,6 @@ fun isStudio2FormGlassActive(): Boolean =
 @Composable
 fun Modifier.studio2CardSurface(
     shape: CornerBasedShape,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     accentColor: Color
@@ -152,7 +150,6 @@ fun Modifier.studio2CardSurface(
     if (isStudio2FormGlassActive()) {
         return this.modernFormCardSurface(
             shape = shape,
-            backdrop = backdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             accentColor = accentColor
@@ -341,7 +338,6 @@ fun Studio2LiveBookingPassCard(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop? = null,
     serialInputTestTag: String = "serial_number_input",
     placeholderText: String = "Type serial (e.g. LP-1001)",
     modifier: Modifier = Modifier
@@ -392,7 +388,6 @@ fun Studio2LiveBookingPassCard(
             .fillMaxWidth()
             .studio2CardSurface(
                 shape = cardShape,
-                backdrop = backdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = primaryAccent
@@ -923,7 +918,6 @@ fun Studio2SectionCard(
     collapsedPreview: String? = null,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
-    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -961,7 +955,6 @@ fun Studio2SectionCard(
 
     val innerSpec = remember(isDark, isAmoled, primaryAccent) {
         FieldGlassSpec(
-            backdrop = null,
             hazeState = null,
             isDark = isDark,
             flat = true,
@@ -1089,7 +1082,6 @@ fun Studio2SectionCard(
                         .fillMaxWidth()
                         .studio2CardSurface(
                             shape = appCardShape(),
-                            backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             accentColor = primaryAccent
@@ -1116,7 +1108,6 @@ fun Studio2SectionCard(
                                 .fillMaxWidth()
                                 .studio2CardSurface(
                                     shape = appCardShape(),
-                                    backdrop = backdrop,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     accentColor = primaryAccent

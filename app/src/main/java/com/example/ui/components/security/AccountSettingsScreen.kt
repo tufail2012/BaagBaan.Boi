@@ -98,7 +98,6 @@ import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.LocalAppGlassHazeState
-import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.isWallpaperActiveFor
@@ -120,8 +119,6 @@ import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -250,15 +247,6 @@ fun AccountSettingsScreen(
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
     val hazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     Box(
@@ -267,12 +255,8 @@ fun AccountSettingsScreen(
             .background(paintBgColor)
             .testTag("account_settings_screen")
     ) {
-        // Strictly closed sibling background Box for true optical Liquid Glass cards.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(pageGlassBackdrop)
-                .layerBackdrop(pageCardsKyantBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -294,11 +278,9 @@ fun AccountSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.SETTINGS
             ) {
             DisablePlatformOverscroll {
             LazyColumn(
@@ -552,7 +534,6 @@ fun AccountSettingsScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = hazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "account_settings_back_button",
@@ -565,7 +546,6 @@ fun AccountSettingsScreen(
     // ==========================================
 
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
         LocalAppGlassHazeState provides hazeState
     ) {
     deviceToRevoke?.let { target ->

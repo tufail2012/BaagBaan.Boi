@@ -81,9 +81,6 @@ import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +92,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.ui.zIndex
 import java.util.Locale
 
-private val LocalInventoryBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 private val InvEmerald = Color(0xFF10B981)
 private val InvAmber = Color(0xFFF59E0B)
@@ -126,19 +122,17 @@ private fun Modifier.inventoryGlass(
     isDark: Boolean,
     shape: CornerBasedShape = appCardShape()
 ): Modifier {
-    val backdrop = LocalInventoryBackdrop.current
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
     val isMaterialLook = MaterialLookPreference.enabled
     val isLiquidGlass = LiquidGlassPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
     return when {
-        isMaterialLook -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
-        isLiquidGlass && backdrop != null && isGlassSupported() -> this
+        isMaterialLook -> this.material3SoftBlurCard(shape = shape)
+        isLiquidGlass && isGlassSupported() -> this
             .clip(shape)
             .liquidGlassNav(
                 shape = shape,
-                backdrop = backdrop,
                 area = LiquidGlassArea.DASHBOARD_AND_TOOLS
             )
             .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
@@ -344,15 +338,6 @@ fun InventoryManagementDialog(
     val wpActive = isWallpaperActiveFor(WallpaperScreen.INVENTORY, isDark = isDark, isAmoled = inventoryIsAmoled)
     val inventoryHazeState = remember { HazeState() }
     val inventoryWindowBackground = if (wpActive) Color.Transparent else materialInvBg
-    val inventoryPaintBackdrop: ContentDrawScope.() -> Unit =
-        remember(inventoryWindowBackground) {
-            {
-                drawRect(inventoryWindowBackground)
-                drawContent()
-            }
-        }
-    val inventoryBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
-    val inventoryHeaderBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
     val inventoryListState = rememberLazyListState()
     val isInventoryCollapsed by rememberIsLargeTitleCollapsed(inventoryListState)
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled }
@@ -408,12 +393,10 @@ fun InventoryManagementDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = inventoryHazeState)
-                .layerBackdrop(inventoryHeaderBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(inventoryBackdrop)
             ) {
                 PremiumGlassAmbientBackdrop(
                     accentColor = inventoryAccent,
@@ -424,9 +407,7 @@ fun InventoryManagementDialog(
             }
 
             CompositionLocalProvider(
-                LocalInventoryBackdrop provides inventoryBackdrop,
                 LocalFieldGlassSpec provides FieldGlassSpec(
-                    backdrop = inventoryBackdrop,
                     hazeState = inventoryHazeState,
                     isDark = isDarkOrAmoled,
                     accent = inventoryAccent,
@@ -546,8 +527,7 @@ fun InventoryManagementDialog(
                                                 isMaterialLook = isMaterialLookInv,
                                                 useRealGlass = useRealGlassInv,
                                                 isLiquidGlass = isLiquidGlassInv,
-                                                backdrop = inventoryBackdrop,
-                                                fallbackBg = fallbackCardColor,
+                                                                                                fallbackBg = fallbackCardColor,
                                                 fallbackBorder = fallbackBorderColor,
                                                 onClick = {
                                                     haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
@@ -579,8 +559,7 @@ fun InventoryManagementDialog(
                                                 isMaterialLook = isMaterialLookInv,
                                                 useRealGlass = useRealGlassInv,
                                                 isLiquidGlass = isLiquidGlassInv,
-                                                backdrop = inventoryBackdrop,
-                                                fallbackBg = fallbackCardColor,
+                                                                                                fallbackBg = fallbackCardColor,
                                                 fallbackBorder = fallbackBorderColor,
                                                 onClick = {
                                                     haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
@@ -604,8 +583,7 @@ fun InventoryManagementDialog(
                                                 isMaterialLook = isMaterialLookInv,
                                                 useRealGlass = useRealGlassInv,
                                                 isLiquidGlass = isLiquidGlassInv,
-                                                backdrop = inventoryBackdrop,
-                                                fallbackBg = fallbackCardColor,
+                                                                                                fallbackBg = fallbackCardColor,
                                                 fallbackBorder = fallbackBorderColor,
                                                 onClick = {
                                                     haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
@@ -711,8 +689,7 @@ fun InventoryManagementDialog(
             isCollapsed = isInventoryCollapsed,
             onBack = onDismissRequest,
             hazeState = inventoryHazeState,
-            backdrop = inventoryHeaderBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = inventoryIsAmoled,
             backButtonTestTag = "close_inventory_dialog_button",
             modifier = Modifier.align(Alignment.TopCenter),
@@ -752,13 +729,11 @@ fun InventoryManagementDialog(
                 navGlassEnabled -> Modifier
                     .liquidGlassNav(
                         shape = shape,
-                        backdrop = inventoryHeaderBackdrop,
-                        area = LiquidGlassArea.NAV_AND_HEADER
+                                                area = LiquidGlassArea.NAV_AND_HEADER
                     )
                     .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
                 isMaterialLookInv -> Modifier.material3SoftBlurSurface(
-                    backdrop = inventoryHeaderBackdrop,
-                    shape = shape,
+                                        shape = shape,
                     blurRadius = 22.dp,
                     darkAlpha = 0.68f,
                     lightAlpha = 0.78f
@@ -1458,7 +1433,6 @@ private fun InventoryPillChip(
     isMaterialLook: Boolean,
     useRealGlass: Boolean,
     isLiquidGlass: Boolean,
-    backdrop: Backdrop?,
     fallbackBg: Color,
     fallbackBorder: Color,
     onClick: () -> Unit,
@@ -1482,14 +1456,13 @@ private fun InventoryPillChip(
                 if (!selected) {
                     when {
                         isMaterialLook -> Modifier.material3SoftBlurSurface(
-                            backdrop = backdrop,
                             shape = shape,
                             blurRadius = 18.dp,
                             darkAlpha = 0.54f,
                             lightAlpha = 0.68f
                         )
-                        useRealGlass && backdrop != null -> Modifier
-                            .recordsLiquidGlass(backdrop = backdrop, shape = shape)
+                        useRealGlass -> Modifier
+                            .recordsLiquidGlass(shape = shape)
                             .glassEdge(shape)
                         isLiquidGlass -> Modifier.glassCardBackground(
                             shape = shape,

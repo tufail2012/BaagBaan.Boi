@@ -46,17 +46,14 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -126,13 +123,11 @@ fun GlassToggle(
         }
     }
 
-    val config = LocalLiquidGlassConfig.current
     val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.CONTROLS_AND_SLIDERS) &&
         !skipMotion
-    val trackBackdrop = if (useGlassThumb) rememberLayerBackdrop() else null
 
     val pressAmount by animateFloatAsState(
         targetValue = if (interactive && (isPressed || dragging)) 1f else 0f,
@@ -193,11 +188,9 @@ fun GlassToggle(
             modifier = Modifier.size(width = TRACK_WIDTH, height = TRACK_HEIGHT),
             contentAlignment = Alignment.CenterStart,
         ) {
-            // Track sits as a sibling under the thumb so recording it into trackBackdrop is non-cyclic.
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .then(if (trackBackdrop != null) Modifier.layerBackdrop(trackBackdrop) else Modifier)
                     .drawBehind {
                         val fraction = progress.value.coerceIn(0f, 1f)
                         val radius = CornerRadius(size.height / 2f)
@@ -225,52 +218,23 @@ fun GlassToggle(
                     },
             )
 
-            if (trackBackdrop != null) {
+            if (useGlassThumb) {
+                val p = pressAmount.coerceIn(0f, 1f)
+                val thumbTint = Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f))
                 Box(
                     modifier = Modifier
                         .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
                         .size(THUMB_SIZE)
-                        .opticalGlassElasticPull(enabled = interactive)
+                        .graphicsLayer {
+                            scaleX = 1f + 0.16f * p
+                            scaleY = 1f + 0.12f * p
+                        }
                         .shadow(elevation = 4.dp, shape = CircleShape)
-                        .drawBackdrop(
-                            backdrop = trackBackdrop,
-                            shape = { CircleShape },
-                            effects = {
-                                val p = pressAmount.coerceIn(0f, 1f)
-                                val blurRadius = 2.dp.toPx() * (1f - p)
-                                if (blurRadius > 0f) {
-                                    blur(blurRadius)
-                                }
-                                if (p > 0.01f) {
-                                    applyOpticalFoldHeldLensEffect(
-                                        shape = CircleShape,
-                                        heldLens = p,
-                                        magnification = 0.11f,
-                                        aberration = 0.07f,
-                                        specular = 0.24f,
-                                        highlightColor = config.highlightColor,
-                                    )
-                                }
-                            },
-                            highlight = null,
-                            layerBlock = {
-                                val p = pressAmount.coerceIn(0f, 1f)
-                                scaleX = 1f + 0.16f * p
-                                scaleY = 1f + 0.12f * p
-                            },
-                            onDrawSurface = {
-                                val p = pressAmount.coerceIn(0f, 1f)
-                                drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
-                                if (p > 0.01f) {
-                                    drawGlassRimStroke(
-                                        shape = CircleShape,
-                                        style = GlassRimStyle.Ambient,
-                                        width = 0.5.dp,
-                                        alpha = 0.42f * p,
-                                        isLightSurface = false,
-                                    )
-                                }
-                            },
+                        .glassEffect(WexpaGlass.Clear.tint(thumbTint), CircleShape)
+                        .border(
+                            width = 0.5.dp,
+                            color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),
+                            shape = CircleShape
                         ),
                 )
             } else {

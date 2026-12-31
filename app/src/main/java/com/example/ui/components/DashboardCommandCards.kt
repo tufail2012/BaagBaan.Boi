@@ -75,7 +75,6 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.expressivePressMorph
-import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**
@@ -88,8 +87,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun HeroFinancialHealthCard(
     snapshot: DashboardSnapshot,
-    backdrop: Backdrop?,
-    accentColor: Color,
+        accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
     onTapPendingDues: () -> Unit,
@@ -130,8 +128,7 @@ internal fun HeroFinancialHealthCard(
             )
     } else {
         Modifier.dashboardCardSurface(
-            backdrop = backdrop,
-            shape = cardShape,
+                        shape = cardShape,
             isDark = isDark,
             isAmoled = isAmoled
         )
@@ -421,8 +418,7 @@ internal fun ServicePerformanceChartCard(
     selectedServiceName: String?,
     onSelectService: (String) -> Unit,
     onOpenService: (String) -> Unit,
-    backdrop: Backdrop?,
-    accentColor: Color,
+        accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier
@@ -451,8 +447,7 @@ internal fun ServicePerformanceChartCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -715,8 +710,7 @@ internal fun QuickCommandHubCard(
     onOpenQrScan: () -> Unit,
     onOpenGardenPlan: () -> Unit,
     onOpenNewEntry: () -> Unit,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onExportPnlPdf: (() -> Unit)? = null,
     isExportingPnlPdf: Boolean = false,
@@ -742,8 +736,7 @@ internal fun QuickCommandHubCard(
         modifier = modifier
             .fillMaxWidth()
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -926,8 +919,7 @@ private fun QuickCommandTile(
 @Composable
 internal fun PayFlowUdhaarSnapshotCard(
     snapshot: PayFlowUdhaarSnapshot,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onOpenPayFlow: () -> Unit,
     modifier: Modifier = Modifier
@@ -970,8 +962,7 @@ internal fun PayFlowUdhaarSnapshotCard(
     } else {
         Modifier
             .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )

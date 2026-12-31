@@ -164,7 +164,6 @@ import com.example.ui.theme.UiDensity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.components.security.SettingsInsetDivider
@@ -182,9 +181,6 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.example.ui.theme.presetIconColor
 import com.example.ui.theme.resolveAppPalette
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import android.os.Build
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -196,16 +192,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.geometry.Size
-import com.example.ui.components.backdrop.backdrops.rememberCanvasBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.highlight.Highlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -452,14 +441,6 @@ fun ThemeColoursDialog(
                 val themeHazeState = remember { HazeState() }
                 val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                 val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-                    {
-                        drawRect(paintBgColor)
-                        drawContent()
-                    }
-                }
-                val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-                val cardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     Box(
         modifier = modifier
@@ -472,14 +453,11 @@ fun ThemeColoursDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = themeHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background sibling captured for cards (never reads headerBackdrop).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(cardBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -491,9 +469,8 @@ fun ThemeColoursDialog(
                 }
             }
 
-            val vendoredCardBackdrop = cardBackdrop
             CompositionLocalProvider(
-                LocalSettingsGlassBackdrop provides vendoredCardBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
                 ThemeColoursContent(
                     themeMode = themeMode,
@@ -509,7 +486,6 @@ fun ThemeColoursDialog(
                     isAmoled = isAmoled,
                     themeModeState = themeMode,
                     currentAccentColor = currentAccentColor,
-                    backdrop = cardBackdrop,
                     hazeState = null,
                     scrollState = themeScrollState,
                     onOpenLiquidGlassSettings = { activeSubPage = AppearanceSubPage.LIQUID_GLASS },
@@ -536,7 +512,6 @@ fun ThemeColoursDialog(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onDismissRequest,
             hazeState = themeHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "theme_colours_back_button",
@@ -567,7 +542,6 @@ fun ThemeColoursContent(
     isAmoled: Boolean = false,
     themeModeState: AppThemeMode = AppThemeMode.SYSTEM,
     currentAccentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     onOpenLiquidGlassSettings: () -> Unit = {},
@@ -616,8 +590,6 @@ fun ThemeColoursContent(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val vendoredPageBackdrop = backdrop
-
         IosLargeTitleBlock(
             title = "Appearance",
             subtitle = "Display, palettes & wallpaper studio",
@@ -642,8 +614,6 @@ fun ThemeColoursContent(
             border = subtleBorder,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            pageBackdrop = vendoredPageBackdrop,
             primaryTextColor = primaryTextColor,
         )
 
@@ -1589,7 +1559,6 @@ private fun PaletteCard(
     isSelected: Boolean,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1676,7 +1645,6 @@ private fun PaletteCard(
                     if (checked != isSelected) onClick()
                 },
                 activeColor = toggleActiveColor,
-                backdrop = backdrop,
                 description = palette.name,
                 modifier = Modifier.testTag("palette_toggle_${palette.id}")
             )
@@ -1782,8 +1750,6 @@ private fun ThemeModeGlassGroup(
     border: BorderStroke,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
-    pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
     primaryTextColor: Color,
 ) {
     val cardShape = appCardShape()
@@ -1850,8 +1816,7 @@ private fun ThemeModeGlassGroup(
                         themeMode = themeMode,
                         onSelectThemeMode = onSelectThemeMode,
                         isDark = isDark,
-                        isAmoled = isAmoled,
-                        pageBackdrop = pageBackdrop
+                        isAmoled = isAmoled
                     )
                 }
 
@@ -1872,7 +1837,6 @@ private fun ThemeModeGlassGroup(
                             },
                             description = "Pure black dark theme",
                             activeColor = currentAccentColor,
-                            backdrop = backdrop,
                             modifier = Modifier.testTag("pure_black_toggle")
                         )
                     },
@@ -1893,7 +1857,6 @@ private fun ThemeSegmentedGlassPill(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     isDark: Boolean,
     isAmoled: Boolean,
-    pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
 ) {
     val segments = remember {
         listOf(
@@ -1914,7 +1877,6 @@ private fun ThemeSegmentedGlassPill(
         onSelect = onSelectThemeMode,
         isDark = isDark,
         isAmoled = isAmoled,
-        pageBackdrop = pageBackdrop,
         containerTestTag = "theme_mode_glass_pill"
     )
 }
@@ -1930,7 +1892,6 @@ internal fun <T> SegmentedLiquidGlassPill(
     onSelect: (T) -> Unit,
     isDark: Boolean,
     isAmoled: Boolean,
-    pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
     containerTestTag: String,
     modifier: Modifier = Modifier,
     onPreviewSegment: ((T) -> Unit)? = null,
@@ -1946,13 +1907,10 @@ internal fun <T> SegmentedLiquidGlassPill(
 
     val glassActive = LiquidGlassPreference.enabled &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-        pageBackdrop != null
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
 
     val motion = remember { GlassPillMotion(scope, selectedIndex) }
     motion.reduceMotion = reduceMotion
-    val barGlass = rememberLayerBackdrop()
-    val tabRow = rememberLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex) }
@@ -2008,47 +1966,57 @@ internal fun <T> SegmentedLiquidGlassPill(
         flatThumbColor
     }
 
+    val segmentedGlass = remember(config.surfaceTintColor, config.surfaceOpacity) {
+        val base = WexpaGlass.Clear
+        if (config.surfaceTintColor != Color.Unspecified &&
+            config.surfaceTintColor.alpha > 0f &&
+            config.surfaceOpacity > 0.01f
+        ) {
+            base.tint(config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f)))
+        } else {
+            base
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
             .testTag(containerTestTag)
     ) {
-        CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
-            Box(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(capsuleShape)
+                .then(
+                    if (glassActive) {
+                        Modifier.glassEffect(segmentedGlass, capsuleShape)
+                    } else {
+                        Modifier
+                            .background(trackColor, capsuleShape)
+                            .border(0.75.dp, trackBorderColor, capsuleShape)
+                    }
+                )
+                .padding(padDp)
+        ) {
+            if (showPill && (!glassActive || motion.isFlat)) {
+                FlatSelectionPill(
+                    color = MaterialTheme.colorScheme.primary,
+                    isGlassMode = glassActive,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .pillPlacement(
+                            center = { pillCenterInRow(motion.position) },
+                            size = { motion.liveSize(restSize, liftedSize) },
+                        ),
+                )
+            }
+
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(capsuleShape)
-                    .then(
-                        if (glassActive && pageBackdrop != null) {
-                            Modifier.navLiquidGlass(shape = capsuleShape, backdrop = pageBackdrop)
-                        } else {
-                            Modifier
-                                .background(trackColor, capsuleShape)
-                                .border(0.75.dp, trackBorderColor, capsuleShape)
-                        }
-                    )
-                    .padding(padDp)
-            ) {
-                if (showPill && (!glassActive || motion.isFlat)) {
-                    FlatSelectionPill(
-                        color = MaterialTheme.colorScheme.primary,
-                        isGlassMode = glassActive,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, liftedSize) },
-                            ),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { rowSize = it }
-                        .then(if (glassActive) Modifier.layerBackdrop(tabRow) else Modifier)
-                        .pointerInput(n, segWidthPx, currentSelectedIndex, isRtl) {
+                    .onSizeChanged { rowSize = it }
+                    .pointerInput(n, segWidthPx, currentSelectedIndex, isRtl) {
                             if (n <= 1 || segWidthPx <= 0f) return@pointerInput
                             detectScrollSafePillDrag(
                                 count = n,
@@ -2150,15 +2118,11 @@ internal fun <T> SegmentedLiquidGlassPill(
                     }
                 }
             }
-        }
 
-        if (glassActive && pageBackdrop != null && showPill && !motion.isFlat) {
+        if (glassActive && showPill && !motion.isFlat) {
             GlassSelectionPill(
                 motion = motion,
                 fillColor = indicatorColor,
-                page = pageBackdrop,
-                barGlass = barGlass,
-                tabRow = tabRow,
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(
@@ -2241,8 +2205,6 @@ internal fun WheelRestingCapsule(
  */
 @Composable
 internal fun WheelActiveOpticalLens(
-    wheelListBackdrop: com.example.ui.components.backdrop.Backdrop,
-    backdropBaseColor: Color,
     shape: Shape,
     lensProgress: Float,
     isDark: Boolean,
@@ -2256,13 +2218,6 @@ internal fun WheelActiveOpticalLens(
     if (lensProgress <= 0.01f) return
 
     val darkSurface = isDark || isAmoled
-    val config = LocalLiquidGlassConfig.current
-    val baseFillBackdrop = rememberCanvasBackdrop(
-        onDraw = remember(backdropBaseColor) {
-            { drawRect(backdropBaseColor) }
-        }
-    )
-    val combinedBackdrop = rememberCombinedBackdrop(baseFillBackdrop, wheelListBackdrop)
     val lensTint = Color.White.copy(alpha = 0.06f * lensProgress)
     val rimColor = if (glassActive) {
         Color.White.copy(alpha = (if (darkSurface) 0.28f else 0.72f) * lensProgress)
@@ -2278,35 +2233,15 @@ internal fun WheelActiveOpticalLens(
             }
             .then(
                 if (glassActive) {
-                    Modifier.drawBackdrop(
-                        backdrop = combinedBackdrop,
-                        shape = { shape },
-                        effects = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                lens(
-                                    refractionHeight = refractionHeightDp.toPx() * lensProgress,
-                                    refractionAmount = refractionAmountDp.toPx() * lensProgress,
-                                    depthEffect = true,
-                                    chromaticAberration = config.chromaticAberration
-                                )
-                            }
-                        },
-                        highlight = {
-                            Highlight(
-                                alpha = (if (darkSurface) 0.65f else 0.90f) * lensProgress,
-                                style = HighlightStyle.Default(color = Color.White)
-                            )
-                        },
-                        shadow = {
-                            Shadow(
-                                radius = 10.dp * lensProgress,
-                                color = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
-                            )
-                        },
-                        onDrawSurface = {
-                            drawRect(color = lensTint, size = size)
-                        }
-                    )
+                    Modifier
+                        .shadow(
+                            elevation = (10f * lensProgress).dp,
+                            shape = shape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress),
+                            spotColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
+                        )
+                        .glassEffect(WexpaGlass.Clear.tint(lensTint), shape)
                 } else {
                     Modifier
                         .clip(shape)

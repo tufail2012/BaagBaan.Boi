@@ -23,8 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -33,15 +36,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.rememberBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.shadow.InnerShadow
-import com.example.ui.components.backdrop.shadow.Shadow
-import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -259,8 +257,6 @@ internal fun BoxScope.GlassDragThumb(
     enabled: Boolean,
     reduceMotion: Boolean,
     velocityDivisor: Float,
-    backdrop: Backdrop?,
-    trackBackdrop: Backdrop,
     trackScaleMax: Float,
     lensHeight: Dp,
     lensAmount: Dp,
@@ -272,92 +268,48 @@ internal fun BoxScope.GlassDragThumb(
     extraTranslationX: () -> Float = { 0f },
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val config = LocalLiquidGlassConfig.current
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-
-    val scaledTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
-        val p = state.pressProgress.value.coerceIn(0f, 1f)
-        if (p > 0f) {
-            scale(
-                scaleX = lerp(2f / 3f, trackScaleMax, p),
-                scaleY = lerp(0f, trackScaleMax, p),
-            ) {
-                drawBackdrop()
-            }
-        }
-    }
-    val thumbBackdrop = if (backdrop != null) {
-        rememberCombinedBackdrop(backdrop, scaledTrackBackdrop)
-    } else {
-        scaledTrackBackdrop
-    }
+    val useGlassThumb = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
 
     Box(
         modifier = modifier
             .align(Alignment.CenterStart)
             .size(thumbSize)
-            .opticalGlassElasticPull(enabled = enabled)
-            .drawBackdrop(
-                backdrop = thumbBackdrop,
-                shape = { capsuleShape },
-                effects = {
+            .graphicsLayer {
+                val p = state.pressProgress.value.coerceIn(0f, 1f)
+                val rawV = if (reduceMotion || velocityDivisor <= 0f) 0f else state.velocity.value / velocityDivisor
+                val v = if (rawV.isFinite()) rawV else 0f
+                val sx = (1f + 0.16f * p) / (1f - (v * 0.75f).coerceIn(-0.2f, 0.2f))
+                val sy = (1f + 0.12f * p) * (1f - (v * 0.25f).coerceIn(-0.2f, 0.2f))
+                this.scaleX = if (sx.isFinite()) sx else 1f
+                this.scaleY = if (sy.isFinite()) sy else 1f
+                val ltrOffset = translationX(state.value.value.coerceIn(0f, 1f))
+                val safeOffset = if (ltrOffset.isFinite()) ltrOffset else 0f
+                val extraOffset = extraTranslationX()
+                val safeExtra = if (extraOffset.isFinite()) extraOffset else 0f
+                this.translationX = (if (isRtl) -safeOffset else safeOffset) + safeExtra
+            }
+            .shadow(
+                elevation = 4.dp,
+                shape = capsuleShape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f)),
+                spotColor = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f))
+            )
+            .then(
+                if (useGlassThumb) {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    val blurRadius = 2.dp.toPx() * (1f - p)
-                    if (blurRadius > 0f) {
-                        blur(blurRadius)
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && p > 0.01f) {
-                        applyOpticalFoldHeldLensEffect(
-                            shape = capsuleShape,
-                            heldLens = p,
-                            magnification = 0.11f,
-                            aberration = 0.07f,
-                            specular = 0.24f,
-                            highlightColor = config.highlightColor,
-                        )
-                    }
-                },
-                highlight = null,
-                shadow = {
-                    Shadow(
-                        radius = 4.dp,
-                        color = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f)),
-                    )
-                },
-                innerShadow = {
-                    val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    InnerShadow(
-                        radius = 4.dp * p,
-                        alpha = p,
-                    )
-                },
-                layerBlock = {
-                    val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    val rawV = if (reduceMotion || velocityDivisor <= 0f) 0f else state.velocity.value / velocityDivisor
-                    val v = if (rawV.isFinite()) rawV else 0f
-                    val sx = (1f + 0.16f * p) / (1f - (v * 0.75f).coerceIn(-0.2f, 0.2f))
-                    val sy = (1f + 0.12f * p) * (1f - (v * 0.25f).coerceIn(-0.2f, 0.2f))
-                    this.scaleX = if (sx.isFinite()) sx else 1f
-                    this.scaleY = if (sy.isFinite()) sy else 1f
-                    val ltrOffset = translationX(state.value.value.coerceIn(0f, 1f))
-                    val safeOffset = if (ltrOffset.isFinite()) ltrOffset else 0f
-                    val extraOffset = extraTranslationX()
-                    val safeExtra = if (extraOffset.isFinite()) extraOffset else 0f
-                    this.translationX = (if (isRtl) -safeOffset else safeOffset) + safeExtra
-                },
-                onDrawSurface = {
-                    val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
-                    if (p > 0.01f) {
-                        drawGlassRimStroke(
-                            shape = capsuleShape,
-                            style = GlassRimStyle.Ambient,
+                    val thumbTint = Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f))
+                    Modifier
+                        .glassEffect(WexpaGlass.Clear.tint(thumbTint), capsuleShape)
+                        .border(
                             width = 0.5.dp,
-                            alpha = 0.42f * p,
-                            isLightSurface = false,
+                            color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),
+                            shape = capsuleShape
                         )
-                    }
-                },
+                } else {
+                    Modifier.background(color = Color.White, shape = capsuleShape)
+                }
             ),
     )
 }

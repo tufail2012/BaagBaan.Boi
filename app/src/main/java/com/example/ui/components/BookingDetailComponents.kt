@@ -90,7 +90,6 @@ import com.example.ui.theme.appSmallShape
 import com.example.util.MapHelper
 import com.example.util.MessagePreviewComponent
 import com.example.util.WhatsAppHelper
-import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**
@@ -228,8 +227,7 @@ fun ExecutiveHeroFarmerCard(
     location: String,
     accentColor: Color,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    context: Context,
+        context: Context,
     onWhatsAppClick: () -> Unit,
     onReceiptClick: () -> Unit,
     onCopySummary: () -> Unit,
@@ -246,7 +244,7 @@ fun ExecutiveHeroFarmerCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = appCardShape())
+            .bookingDetailLiquidGlass(shape = appCardShape())
             .testTag("executive_hero_farmer_card")
     ) {
         Column(
@@ -616,8 +614,7 @@ fun OrderLifecycleStepperCard(
     cancelledDate: String = "",
     accentColor: Color,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier
+        modifier: Modifier = Modifier
 ) {
     val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
     val amber = if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
@@ -629,7 +626,7 @@ fun OrderLifecycleStepperCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = appCardShape())
+            .bookingDetailLiquidGlass(shape = appCardShape())
             .testTag("order_lifecycle_stepper_card")
     ) {
         Column(
@@ -1636,8 +1633,7 @@ fun CollapsibleMessagingHub(
     accentColor: Color,
     isDark: Boolean,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier
+        modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
@@ -1652,7 +1648,7 @@ fun CollapsibleMessagingHub(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = appCardShape())
+            .bookingDetailLiquidGlass(shape = appCardShape())
             .testTag("collapsible_messaging_hub")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1723,8 +1719,7 @@ fun CollapsibleMessagingHub(
                         onSelectTemplate = onSelectTemplate,
                         generatedMessage = generatedMessage,
                         isDark = isDark,
-                        backdrop = backdrop
-                    )
+                                            )
                 }
             }
         }

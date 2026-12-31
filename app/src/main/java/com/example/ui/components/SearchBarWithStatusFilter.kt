@@ -96,7 +96,6 @@ import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -123,7 +122,6 @@ fun SearchBarWithStatusFilter(
     isDark: Boolean = isAppInDarkMode(),
     testTagPrefix: String = "record_search",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null,
     showInlineSearchBox: Boolean = true,
     leadingFilterContent: (@Composable RowScope.() -> Unit)? = null
 ) {
@@ -192,9 +190,8 @@ fun SearchBarWithStatusFilter(
                             .clip(capsuleShape)
                             .background(flatSearchBg, shape = capsuleShape)
                             .border(BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)), shape = capsuleShape)
-                    } else if (backdrop != null && isGlassSupported()) {
+                    } else if (isGlassSupported()) {
                         Modifier.recordsLiquidGlass(
-                            backdrop = backdrop,
                             shape = capsuleShape
                         )
                     } else {
@@ -334,8 +331,7 @@ fun SearchBarWithStatusFilter(
                             shape = filterButtonShape,
                             isDark = isDark,
                             hazeState = hazeState,
-                            backdrop = backdrop
-                        )
+                            )
                         .clickable {
                             haptics.play(Haptic.Select)
                             dropdownExpanded = true
@@ -520,7 +516,6 @@ private fun Modifier.filterPillSurface(
     shape: Shape,
     isDark: Boolean,
     hazeState: HazeState?,
-    backdrop: Backdrop?
 ): Modifier {
     val isMaterialLook = MaterialLookPreference.enabled
     val fallbackBgBrush = if (isFilterActive) {
@@ -557,8 +552,7 @@ private fun Modifier.filterPillSurface(
     return when {
         isMaterialLook -> this
             .material3SoftBlurSurface(
-                backdrop = backdrop,
-                shape = shape,
+                    shape = shape,
                 blurRadius = 20.dp,
                 darkAlpha = if (isFilterActive) 0.28f else 0.56f,
                 lightAlpha = if (isFilterActive) 0.32f else 0.68f
@@ -599,9 +593,8 @@ private fun Modifier.filterPillSurface(
                 .border(BorderStroke(0.75.dp, flatPillBorder), shape = shape)
         }
 
-        backdrop != null && isGlassSupported() -> this
+        isGlassSupported() -> this
             .recordsLiquidGlass(
-                backdrop = backdrop,
                 shape = shape,
                 customSurfaceTint = if (isFilterActive) {
                     MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.30f else 0.20f)
@@ -686,7 +679,6 @@ fun RootstockFilterDropdown(
     isAmoled: Boolean = isAppInAmoledMode(),
     testTagPrefix: String = "rootstock_filter",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null
 ) {
     val haptics = rememberHaptics()
     var dropdownExpanded by remember { mutableStateOf(false) }
@@ -724,8 +716,7 @@ fun RootstockFilterDropdown(
                     shape = filterButtonShape,
                     isDark = effectiveDark,
                     hazeState = hazeState,
-                    backdrop = backdrop
-                )
+                    )
                 .clickable {
                     haptics.play(Haptic.Select)
                     dropdownExpanded = true
@@ -892,7 +883,6 @@ fun FloatingRecordsAddAndSearchControls(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     fabTestTag: String,
     testTagPrefix: String,
@@ -909,7 +899,6 @@ fun FloatingRecordsAddAndSearchControls(
     val navGlassEnabled = !isMaterialLook &&
         LiquidGlassPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-        backdrop != null &&
         isGlassSupported()
 
     val collapseAction: () -> Unit = {
@@ -940,12 +929,10 @@ fun FloatingRecordsAddAndSearchControls(
             navGlassEnabled -> Modifier
                 .liquidGlassNav(
                     shape = shape,
-                    backdrop = backdrop,
                     area = LiquidGlassArea.NAV_AND_HEADER
                 )
                 .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
             isMaterialLook -> Modifier.material3SoftBlurCard(
-                backdrop = backdrop,
                 shape = shape
             )
             else -> Modifier
@@ -1014,12 +1001,10 @@ fun FloatingRecordsAddAndSearchControls(
                     val fabSurfaceModifier = when {
                         navGlassEnabled -> Modifier.liquidGlassNav(
                             shape = CircleShape,
-                            backdrop = backdrop,
-                            area = LiquidGlassArea.NAV_AND_HEADER
+                                                        area = LiquidGlassArea.NAV_AND_HEADER
                         )
                         isMaterialLook -> Modifier.material3SoftBlurCard(
-                            backdrop = backdrop,
-                            shape = CircleShape
+                                                        shape = CircleShape
                         )
                         else -> Modifier
                             .clip(CircleShape)
@@ -1257,7 +1242,6 @@ fun FloatingRecordsScrollToTopButton(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     testTag: String,
     modifier: Modifier = Modifier
@@ -1267,19 +1251,16 @@ fun FloatingRecordsScrollToTopButton(
     val navGlassEnabled = !isMaterialLook &&
         LiquidGlassPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-        backdrop != null &&
         isGlassSupported()
 
     val surfaceModifier = when {
         navGlassEnabled -> Modifier
             .liquidGlassNav(
                 shape = CircleShape,
-                backdrop = backdrop,
                 area = LiquidGlassArea.NAV_AND_HEADER
             )
             .glassEdge(CircleShape, LiquidGlassArea.NAV_AND_HEADER)
         isMaterialLook -> Modifier.material3SoftBlurCard(
-            backdrop = backdrop,
             shape = CircleShape
         )
         else -> Modifier

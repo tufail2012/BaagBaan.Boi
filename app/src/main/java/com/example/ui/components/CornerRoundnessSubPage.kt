@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -84,8 +83,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
@@ -175,16 +172,7 @@ fun CornerRoundnessSubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -197,14 +185,11 @@ fun CornerRoundnessSubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for segmented drag pill, slider & toggle.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -218,8 +203,7 @@ fun CornerRoundnessSubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             Column(
                 modifier = Modifier
@@ -437,7 +421,6 @@ fun CornerRoundnessSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "corner_roundness_glass_pill"
                         )
 
@@ -638,7 +621,6 @@ fun CornerRoundnessSubPage(
                             },
                             valueRange = DisplayPreferences.MIN_CORNER_DP..DisplayPreferences.MAX_CORNER_DP,
                             activeColor = currentAccentColor,
-                            backdrop = controlsBackdrop,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("corner_radius_slider")
@@ -675,8 +657,7 @@ fun CornerRoundnessSubPage(
                                 },
                                 modifier = Modifier.testTag("standard_material_shapes_switch"),
                                 description = "Standard Material shapes",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -700,7 +681,6 @@ fun CornerRoundnessSubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "corner_roundness_back_button",

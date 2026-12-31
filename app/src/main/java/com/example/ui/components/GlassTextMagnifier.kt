@@ -49,10 +49,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.runtimeShaderEffect
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
@@ -192,45 +190,12 @@ class GlassMagnifierController {
 val LocalGlassMagnifierController = compositionLocalOf<GlassMagnifierController?> { null }
 
 /**
- * Translates a [LayerBackdrop] so [getAnchorInRootPx] maps directly to the center
- * of the loupe composable (`size.width / 2, size.height / 2`) with zero coordinate
- * drift during scale/fade spring animations.
- */
-private class LoupeOffsetBackdrop(
-    private val source: LayerBackdrop,
-    private val getAnchorInRootPx: () -> Offset
-) : Backdrop {
-    override val isCoordinatesDependent: Boolean = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?
-    ) {
-        if (source.isRecording) return
-        val layerOrigin = try {
-            source.layerCoordinates?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
-        } catch (_: Exception) {
-            Offset.Zero
-        }
-        val anchor = getAnchorInRootPx() - layerOrigin
-        translate(
-            left = size.width * 0.5f - anchor.x,
-            top = size.height * 0.5f - anchor.y
-        ) {
-            drawLayer(source.graphicsLayer)
-        }
-    }
-}
-
-/**
  * Root-level floating Glass Text Magnifier overlay rendered ABOVE all liquid glass surfaces
  * (including dialogs) and OUTSIDE the sampled [backdrop] layer so there is zero cyclic crash.
  */
 @Composable
 fun GlassTextMagnifierOverlay(
     controller: GlassMagnifierController,
-    backdrop: LayerBackdrop,
     modifier: Modifier = Modifier
 ) {
     val config = LocalLiquidGlassConfig.current
@@ -289,12 +254,6 @@ fun GlassTextMagnifierOverlay(
     val isDark = isAppInDarkMode() || isAppInAmoledMode()
     val loupeShape = remember { RoundedCornerShape(percent = 50) }
     val anchorState = rememberUpdatedState(controller.anchorInRootPx)
-    val loupeBackdrop = remember(backdrop) {
-        LoupeOffsetBackdrop(
-            source = backdrop,
-            getAnchorInRootPx = { anchorState.value }
-        )
-    }
 
     val rimBrush = remember(isDark) {
         Brush.verticalGradient(
@@ -353,55 +312,19 @@ fun GlassTextMagnifierOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .drawBackdrop(
-                            backdrop = loupeBackdrop,
-                            shape = { loupeShape },
-                            effects = {
-                                runtimeShaderEffect(
-                                    key = "GlassLoupeShader",
-                                    shaderString = GLASS_LOUPE_AGSL_SHADER,
-                                    uniformShaderName = "content"
-                                ) {
-                                    setFloatUniform("size", size.width, size.height)
-                                    setFloatUniform("zoom", LOUPE_ZOOM)
-                                    setFloatUniform("rimWidthRatio", LOUPE_RIM_RATIO)
-                                    setFloatUniform("isDark", if (isDark) 1f else 0f)
-                                }
-                            },
-                            highlight = null,
-                            shadow = null,
-                            backdropScale = 1f
-                        )
+                        .glassEffect(WexpaGlass.Clear, loupeShape)
                         .border(0.85.dp, rimBrush, loupeShape)
                 )
             } else {
-                // Clean Canvas magnified fallback for API 26–32
+                // Clean frosted capsule fallback for API 26–32
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(loupeShape)
                         .border(1.dp, rimBrush, loupeShape)
                 ) {
-                    if (!backdrop.isRecording) {
-                        val layerOrigin = try {
-                            backdrop.layerCoordinates?.takeIf { it.isAttached }?.positionInRoot()
-                                ?: Offset.Zero
-                        } catch (_: Exception) {
-                            Offset.Zero
-                        }
-                        val localAnchor = anchorState.value - layerOrigin
-                        val center = Offset(size.width * 0.5f, size.height * 0.5f)
-                        scale(scaleX = LOUPE_ZOOM, scaleY = LOUPE_ZOOM, pivot = center) {
-                            translate(
-                                left = center.x - localAnchor.x,
-                                top = center.y - localAnchor.y
-                            ) {
-                                drawLayer(backdrop.graphicsLayer)
-                            }
-                        }
-                    }
                     drawRect(
-                        color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.12f),
+                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.22f),
                         size = size
                     )
                 }

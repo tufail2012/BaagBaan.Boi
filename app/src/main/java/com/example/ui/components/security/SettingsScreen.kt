@@ -138,7 +138,6 @@ import com.example.ui.components.LiquidGlassBottomSheet
 import com.example.ui.components.LocalAppGlassHazeState
 import com.example.ui.components.LocalLiquidSheetDragModifier
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.EdgePlacement
@@ -159,8 +158,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -699,15 +696,6 @@ fun SettingsScreen(
     val settingsListState = listState
     settingsListState.rememberScrollHapticFeedback()
     val settingsHazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(settingsListState)
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
@@ -717,22 +705,13 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(paintBgColor)
     ) {
-        // Strictly non-cyclic 2-level composite backdrop for floating Top Bar, Search button & expanded Search bar:
-        //   - Layer A (closed sibling Box): records ONLY wallpaper / pageBgColor into pageGlassBackdrop & pageCardsKyantBackdrop.
-        //   - Layer B (sibling LazyColumn): cards sample ONLY Layer A (never headerBackdrop).
-        //   - Composite Box: records Layer A + Layer B into headerBackdrop for overlays outside this Box.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = settingsHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Layer A: CLOSED sibling background-only Box (NEVER wraps LazyColumn)
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(pageGlassBackdrop)
-                    .layerBackdrop(pageCardsKyantBackdrop)
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -753,8 +732,6 @@ fun SettingsScreen(
             // Layer B: Scrolling Settings content (sibling AFTER Layer A)
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop,
-                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides settingsHazeState
             ) {
             val overscrollTitleState = rememberIosOverscrollTitleState()
@@ -983,7 +960,6 @@ fun SettingsScreen(
                                         },
                                         description = "App Lock",
                                         activeColor = MaterialTheme.colorScheme.primary,
-                                        backdrop = pageCardsKyantBackdrop,
                                         modifier = Modifier.testTag("app_lock_switch")
                                     )
                                 },
@@ -1036,7 +1012,6 @@ fun SettingsScreen(
                                                 },
                                                 description = "Hide in Recent Apps",
                                                 activeColor = MaterialTheme.colorScheme.primary,
-                                                backdrop = pageCardsKyantBackdrop,
                                                 modifier = Modifier.testTag("hide_in_recents_switch")
                                             )
                                         },
@@ -1059,7 +1034,6 @@ fun SettingsScreen(
                                                 },
                                                 description = "Protect Notifications",
                                                 activeColor = MaterialTheme.colorScheme.primary,
-                                                backdrop = pageCardsKyantBackdrop,
                                                 modifier = Modifier.testTag("protect_notifications_switch")
                                             )
                                         },
@@ -1154,7 +1128,6 @@ fun SettingsScreen(
             isCollapsed = isHeaderScrolled,
             onBack = onBack,
             hazeState = settingsHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "settings_back_button",
@@ -1234,13 +1207,11 @@ fun SettingsScreen(
                                         Modifier
                                             .liquidGlassNav(
                                                 shape = fabShape,
-                                                backdrop = headerBackdrop,
                                                 area = LiquidGlassArea.NAV_AND_HEADER
                                             )
                                             .glassEdge(fabShape, LiquidGlassArea.NAV_AND_HEADER)
                                     isMaterialLook ->
                                         Modifier.material3SoftBlurSurface(
-                                            backdrop = headerBackdrop,
                                             shape = fabShape,
                                             blurRadius = 22.dp,
                                             darkAlpha = 0.68f,
@@ -1293,13 +1264,11 @@ fun SettingsScreen(
                                             Modifier
                                                 .liquidGlassNav(
                                                     shape = searchShape,
-                                                    backdrop = headerBackdrop,
-                                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                                        area = LiquidGlassArea.NAV_AND_HEADER
                                                 )
                                                 .glassEdge(searchShape, LiquidGlassArea.NAV_AND_HEADER)
                                         isMaterialLook ->
                                             Modifier.material3SoftBlurSurface(
-                                                backdrop = headerBackdrop,
                                                 shape = searchShape,
                                                 blurRadius = 22.dp,
                                                 darkAlpha = 0.68f,
@@ -1401,13 +1370,11 @@ fun SettingsScreen(
                                             Modifier
                                                 .liquidGlassNav(
                                                     shape = closeShape,
-                                                    backdrop = headerBackdrop,
-                                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                                        area = LiquidGlassArea.NAV_AND_HEADER
                                                 )
                                                 .glassEdge(closeShape, LiquidGlassArea.NAV_AND_HEADER)
                                         isMaterialLook ->
                                             Modifier.material3SoftBlurSurface(
-                                                backdrop = headerBackdrop,
                                                 shape = closeShape,
                                                 blurRadius = 22.dp,
                                                 darkAlpha = 0.68f,
@@ -1450,7 +1417,6 @@ fun SettingsScreen(
         // Logout Confirmation Dialog (scoped with real background-only optical glass backdrop)
         if (showLogoutDialog) {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides settingsHazeState
             ) {
                 MorphAlertDialog(

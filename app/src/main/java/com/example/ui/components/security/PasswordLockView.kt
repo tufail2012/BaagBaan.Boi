@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 
 private val PasswordErrorRed = Color(0xFFFF453A)
 
@@ -63,7 +62,6 @@ fun PasswordLockView(
     onPasswordChange: (String) -> Unit,
     onUnlock: () -> Unit,
     errorMessage: String? = null,
-    backdrop: LayerBackdrop? = null,
     modifier: Modifier = Modifier
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
@@ -120,7 +118,6 @@ fun PasswordLockView(
                 .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
                 .appLockGlassSurface(
                     shape = fieldShape,
-                    backdrop = backdrop,
                     isDark = isDark,
                     isAmoled = isAmoled,
                     fallbackBg = wellBg,
@@ -184,7 +181,6 @@ fun PasswordLockView(
                 .height(52.dp)
                 .appLockGlassSurface(
                     shape = CircleShape,
-                    backdrop = backdrop,
                     isDark = isDark,
                     isAmoled = isAmoled,
                     fallbackBg = if (unlockEnabled) accentColor else accentColor.copy(alpha = 0.35f),

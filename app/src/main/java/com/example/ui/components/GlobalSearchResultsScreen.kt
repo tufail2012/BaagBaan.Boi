@@ -90,9 +90,6 @@ import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.util.WhatsAppHelper
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.flowOf
@@ -113,8 +110,7 @@ fun GlobalSearchResultsScreen(
     onOpenPayFlowParty: ((String) -> Unit)? = null,
     onOpenInventory: (() -> Unit)? = null,
     onOpenWorkers: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -304,15 +300,7 @@ fun GlobalSearchResultsScreen(
     val wpActive = isWallpaperActiveFor(WallpaperScreen.GLOBAL_SEARCH, isDark = isDark, isAmoled = isAmoled)
     val flatBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val searchHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val cardsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val listState = rememberLazyListState()
     LaunchedEffect(searchQuery, selectedCategory, selectedStatus, todayOnly, highValueOnly) {
@@ -356,19 +344,17 @@ fun GlobalSearchResultsScreen(
             .background(paintBgColor)
             .testTag("universal_spotlight_search_screen")
     ) {
-        // Scrolling LazyColumn recorded into hazeSource & headerBackdrop for floating search pill
+        // Scrolling LazyColumn recorded into hazeSource for floating search pill
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = searchHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background sibling strictly for cards (never reads headerBackdrop)
+            // Background sibling
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(cardsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -432,7 +418,6 @@ fun GlobalSearchResultsScreen(
                                 item = cp,
                                 searchQuery = searchQuery,
                                 accentColor = accentColor,
-                                backdrop = cardsBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onCall = { dialFarmer(context, cp.party.phone) },
@@ -468,7 +453,6 @@ fun GlobalSearchResultsScreen(
                                 contact = contact,
                                 searchQuery = searchQuery,
                                 accentColor = accentColor,
-                                backdrop = cardsBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onCall = { dialFarmer(context, contact.phone) },
@@ -497,7 +481,6 @@ fun GlobalSearchResultsScreen(
                                 item = inv,
                                 searchQuery = searchQuery,
                                 accentColor = accentColor,
-                                backdrop = cardsBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onClick = {
@@ -519,7 +502,6 @@ fun GlobalSearchResultsScreen(
                                 worker = worker,
                                 searchQuery = searchQuery,
                                 accentColor = accentColor,
-                                backdrop = cardsBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onCall = { dialFarmer(context, worker.phoneNumber) },
@@ -672,7 +654,6 @@ fun GlobalSearchResultsScreen(
                             item = item,
                             searchQuery = searchQuery,
                             accentColor = accentColor,
-                            backdrop = cardsBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onCall = { dialFarmer(context, item.contactNumber) },
@@ -803,8 +784,7 @@ fun GlobalSearchResultsScreen(
                                     item = item,
                                     searchQuery = searchQuery,
                                     accentColor = accentColor,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     onCall = { dialFarmer(context, item.contactNumber) },
                                     onWhatsApp = { sendSpotlightWhatsApp(context, item) },
@@ -838,8 +818,7 @@ fun GlobalSearchResultsScreen(
                                     item = item,
                                     searchQuery = searchQuery,
                                     accentColor = accentColor,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     onCall = { dialFarmer(context, item.contactNumber) },
                                     onWhatsApp = { sendSpotlightWhatsApp(context, item) },
@@ -868,8 +847,7 @@ fun GlobalSearchResultsScreen(
                                 SpotlightSummaryBar(
                                     summary = summary,
                                     accentColor = accentColor,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                        isDark = isDark,
                                     isAmoled = isAmoled
                                 )
                             }
@@ -891,7 +869,6 @@ fun GlobalSearchResultsScreen(
                                 recentQueries = recentQueries,
                                 discoveryData = discoveryData,
                                 accentColor = accentColor,
-                                backdrop = cardsBackdrop,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onSelectQuery = { q ->
@@ -928,8 +905,7 @@ fun GlobalSearchResultsScreen(
                                 SpotlightSummaryBar(
                                     summary = summary,
                                     accentColor = accentColor,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                        isDark = isDark,
                                     isAmoled = isAmoled
                                 )
                             }
@@ -941,8 +917,7 @@ fun GlobalSearchResultsScreen(
                                         item = item,
                                         searchQuery = searchQuery,
                                         accentColor = accentColor,
-                                        backdrop = cardsBackdrop,
-                                        isDark = isDark,
+                                                isDark = isDark,
                                         isAmoled = isAmoled,
                                         onCall = { dialFarmer(context, item.contactNumber) },
                                         onWhatsApp = { sendSpotlightWhatsApp(context, item) },
@@ -963,8 +938,7 @@ fun GlobalSearchResultsScreen(
                                         item = item,
                                         searchQuery = searchQuery,
                                         accentColor = accentColor,
-                                        backdrop = cardsBackdrop,
-                                        isDark = isDark,
+                                                isDark = isDark,
                                         isAmoled = isAmoled,
                                         onCall = { dialFarmer(context, item.contactNumber) },
                                         onWhatsApp = { sendSpotlightWhatsApp(context, item) },
@@ -1021,12 +995,10 @@ fun GlobalSearchResultsScreen(
                         useLiquidGlassHeader -> Modifier
                             .liquidGlassNav(
                                 shape = headerShape,
-                                backdrop = headerBackdrop,
                                 area = LiquidGlassArea.NAV_AND_HEADER
                             )
                             .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
                         MaterialLookPreference.enabled -> Modifier.material3SoftBlurSurface(
-                            backdrop = headerBackdrop,
                             shape = headerShape,
                             blurRadius = 22.dp,
                             darkAlpha = 0.64f,

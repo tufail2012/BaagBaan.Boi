@@ -53,7 +53,6 @@ import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.expressivePressMorph
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 
@@ -72,8 +71,7 @@ fun RecordsSummaryMetricCards(
     isDark: Boolean,
     paletteAccent: Color = MaterialTheme.colorScheme.primary,
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null,
-    activeFilterKey: String? = null,
+        activeFilterKey: String? = null,
     paidCount: Int? = null,
     advanceCount: Int? = null,
     pendingCount: Int? = null,
@@ -128,8 +126,7 @@ fun RecordsSummaryMetricCards(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isActive = activeFilterKey == "All Records",
-                backdrop = backdrop,
-                testTag = "metric_card_total_payment",
+                                testTag = "metric_card_total_payment",
                 onClick = onTotalPaymentClick,
                 badgeContainerOverride = if (isMaterialLook) MaterialTheme.colorScheme.primaryContainer else null,
                 badgeContentOverride = if (isMaterialLook) MaterialTheme.colorScheme.onPrimaryContainer else null,
@@ -147,8 +144,7 @@ fun RecordsSummaryMetricCards(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isActive = activeFilterKey == "Fully Paid" || activeFilterKey == "Payments Cleared",
-                backdrop = backdrop,
-                testTag = "metric_card_received_payment",
+                                testTag = "metric_card_received_payment",
                 onClick = onReceivedPaymentClick,
                 badgeContainerOverride = if (isMaterialLook) expressiveColors.positiveContainer else null,
                 badgeContentOverride = if (isMaterialLook) expressiveColors.onPositiveContainer else null,
@@ -174,8 +170,7 @@ fun RecordsSummaryMetricCards(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isActive = activeFilterKey == "Pending" || activeFilterKey == "Payments Pending",
-                backdrop = backdrop,
-                testTag = "metric_card_pending_payment",
+                                testTag = "metric_card_pending_payment",
                 onClick = onPendingPaymentClick,
                 badgeContainerOverride = if (isMaterialLook) MaterialTheme.colorScheme.errorContainer else null,
                 badgeContentOverride = if (isMaterialLook) MaterialTheme.colorScheme.onErrorContainer else null,
@@ -196,8 +191,7 @@ fun RecordsSummaryMetricCards(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 isActive = false,
-                backdrop = backdrop,
-                testTag = "metric_card_total_quantity",
+                                testTag = "metric_card_total_quantity",
                 onClick = onTotalQuantityClick,
                 badgeContainerOverride = if (isMaterialLook) expressiveColors.highlightContainer else null,
                 badgeContentOverride = if (isMaterialLook) expressiveColors.onHighlightContainer else null,
@@ -221,8 +215,7 @@ fun RecordsSummaryMetricCards(
                     )
             } else {
                 Modifier.recordsCardSurface(
-                    backdrop = backdrop,
-                    shape = stripShape,
+                                        shape = stripShape,
                     isDark = isDark,
                     isAmoled = isAmoled
                 )
@@ -374,8 +367,7 @@ fun CompactRecordsSummaryBar(
     isDark: Boolean,
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null,
-    onExpandClick: () -> Unit,
+        onExpandClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isMaterialLook = MaterialLookPreference.enabled
@@ -397,8 +389,7 @@ fun CompactRecordsSummaryBar(
         modifier = modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = barShape,
+                                shape = barShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
@@ -472,8 +463,7 @@ private fun SummaryMetricCardItem(
     isDark: Boolean,
     isAmoled: Boolean,
     isActive: Boolean,
-    backdrop: Backdrop? = null,
-    testTag: String,
+        testTag: String,
     onClick: (() -> Unit)? = null,
     badgeContainerOverride: Color? = null,
     badgeContentOverride: Color? = null,
@@ -517,8 +507,7 @@ private fun SummaryMetricCardItem(
     } else {
         Modifier
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = if (isActive) cardAccent else null,

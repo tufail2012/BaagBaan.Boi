@@ -65,9 +65,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.geometry.Rect
@@ -817,16 +814,6 @@ fun ContactDirectoryDialog(
     val pendingDueBg = if (isDarkOrAmoled) Color(0xFFC62828).copy(alpha = 0.24f) else Color(0xFFFFEBEE)
 
     val contactsHazeState = remember { HazeState() }
-    val contactsWindowBackground = contactsSurfaceBg
-    val contactsPaintBackdrop: ContentDrawScope.() -> Unit =
-        remember(contactsWindowBackground) {
-            {
-                drawRect(contactsWindowBackground)
-                drawContent()
-            }
-        }
-    val contactsBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
-    val contactsOverlayBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
     val contactListState = listState
     contactListState.rememberScrollHapticFeedback()
     val isContactsCollapsed by rememberIsLargeTitleCollapsed(contactListState)
@@ -870,13 +857,11 @@ fun ContactDirectoryDialog(
                 .fillMaxSize()
                 .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
                 .hazeSource(state = contactsHazeState)
-                .layerBackdrop(contactsOverlayBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
-                    .layerBackdrop(contactsBackdrop)
             ) {
                 if (contactsWallpaperActive) {
                     PremiumGlassAmbientBackdrop(
@@ -888,10 +873,8 @@ fun ContactDirectoryDialog(
                 }
             }
 
-            // 2. Scrollable content layer
             CompositionLocalProvider(
                 LocalFieldGlassSpec provides FieldGlassSpec(
-                    backdrop = contactsBackdrop,
                     hazeState = contactsHazeState,
                     isDark = isDarkOrAmoled,
                     accent = contactAccent,
@@ -1269,14 +1252,12 @@ fun ContactDirectoryDialog(
                                         .then(
                                             when {
                                                 isMaterialLookContacts -> Modifier.material3SoftBlurCard(
-                                                    backdrop = contactsBackdrop,
-                                                    shape = contactCardShape
+                                                                                                        shape = contactCardShape
                                                 )
                                                 useRealGlassContacts -> Modifier
                                                     .liquidGlassNav(
                                                         shape = contactCardShape,
-                                                        backdrop = contactsBackdrop,
-                                                        area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                                                                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
                                                     )
                                                     .glassEdge(contactCardShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                                                 else -> Modifier
@@ -1483,8 +1464,7 @@ fun ContactDirectoryDialog(
             isCollapsed = isContactsCollapsed,
             onBack = onDismiss,
             hazeState = contactsHazeState,
-            backdrop = contactsOverlayBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = contactsIsAmoled,
             backButtonTestTag = "contact_directory_back_button",
             modifier = Modifier.align(Alignment.TopCenter),
@@ -1531,8 +1511,7 @@ fun ContactDirectoryDialog(
         val unifiedControlSurface: @Composable (androidx.compose.foundation.shape.CornerBasedShape) -> Modifier = { shape ->
             when {
                 isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
-                    backdrop = contactsOverlayBackdrop,
-                    shape = shape,
+                                        shape = shape,
                     blurRadius = 22.dp,
                     darkAlpha = 0.68f,
                     lightAlpha = 0.78f
@@ -1540,8 +1519,7 @@ fun ContactDirectoryDialog(
                 useRealGlassContacts -> Modifier
                     .liquidGlassNav(
                         shape = shape,
-                        backdrop = contactsOverlayBackdrop,
-                        area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
                     .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                 else -> Modifier
@@ -1742,8 +1720,7 @@ fun ContactDirectoryDialog(
                 contentAlignment = Alignment.Center
             ) {
                 ManualAddContactModal(
-                    backdrop = contactsOverlayBackdrop,
-                    modifier = Modifier.animateEnterExit(
+                                        modifier = Modifier.animateEnterExit(
                         enter = scaleIn(initialScale = 0.94f, animationSpec = tween(220)),
                         exit = scaleOut(targetScale = 0.95f, animationSpec = tween(160))
                     ),
@@ -1811,8 +1788,7 @@ fun ContactDirectoryDialog(
                                 when {
                                     isMaterialLookContacts -> Modifier
                                         .material3SoftBlurSurface(
-                                            backdrop = contactsOverlayBackdrop,
-                                            shape = deleteModalShape,
+                                                                                        shape = deleteModalShape,
                                             blurRadius = 26.dp,
                                             darkAlpha = 0.72f,
                                             lightAlpha = 0.78f
@@ -1825,8 +1801,7 @@ fun ContactDirectoryDialog(
                                     useRealGlassContactsMenu -> Modifier
                                         .liquidGlassNav(
                                             shape = deleteModalShape,
-                                            backdrop = contactsOverlayBackdrop,
-                                            isMenu = true,
+                                                                                        isMenu = true,
                                             area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
                                         )
                                         .background(
@@ -2102,14 +2077,6 @@ fun ContactDetailsDialog(
     val amberBg = Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
     val detailSecondaryText = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
 
-    val detailPaintBackdrop: ContentDrawScope.() -> Unit = remember(detailSurfaceBg) {
-        {
-            drawRect(detailSurfaceBg)
-            drawContent()
-        }
-    }
-    val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
-    val detailOverlayBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
     val detailHazeState = remember { HazeState() }
     val detailListState = rememberLazyListState()
     detailListState.rememberScrollHapticFeedback()
@@ -2122,13 +2089,11 @@ fun ContactDetailsDialog(
             .then(
                 when {
                     isMaterialLook -> Modifier.material3SoftBlurCard(
-                        backdrop = detailAmbientBackdrop,
                         shape = shape
                     )
                     useRealGlass -> Modifier
                         .liquidGlassNav(
                             shape = shape,
-                            backdrop = detailAmbientBackdrop,
                             area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
                         )
                         .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
@@ -2235,13 +2200,11 @@ fun ContactDetailsDialog(
                 .fillMaxSize()
                 .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
                 .hazeSource(state = detailHazeState)
-                .layerBackdrop(detailOverlayBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
-                    .layerBackdrop(detailAmbientBackdrop)
             ) {
                 if (contactDetailWallpaperActive) {
                     PremiumGlassAmbientBackdrop(
@@ -3170,8 +3133,7 @@ fun ContactDetailsDialog(
                 isCollapsed = isDetailCollapsed,
                 onBack = onDismiss,
                 hazeState = detailHazeState,
-                backdrop = detailOverlayBackdrop,
-                isDark = isDark,
+                                isDark = isDark,
                 isAmoled = isAmoled,
                 modifier = Modifier.align(Alignment.TopCenter),
                 trailingContent = {
@@ -3803,7 +3765,6 @@ private fun ContactQuickPayFlowDialog(
 fun ManualAddContactModal(
     onDismiss: () -> Unit,
     onSave: (name: String, phone: String, address: String, category: String, autoSavePhone: Boolean) -> Unit,
-    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val prefix = "+91 "
@@ -3828,7 +3789,6 @@ fun ManualAddContactModal(
     val useRealGlass = !isMaterialLook &&
         isLiquidGlass &&
         isGlassSupported() &&
-        backdrop != null &&
         com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
         )
@@ -3874,8 +3834,7 @@ fun ManualAddContactModal(
                 when {
                     isMaterialLook -> Modifier
                         .material3SoftBlurSurface(
-                            backdrop = backdrop,
-                            shape = modalShape,
+                                                        shape = modalShape,
                             blurRadius = 26.dp,
                             darkAlpha = 0.72f,
                             lightAlpha = 0.78f
@@ -3888,8 +3847,7 @@ fun ManualAddContactModal(
                     useRealGlass -> Modifier
                         .liquidGlassNav(
                             shape = modalShape,
-                            backdrop = backdrop,
-                            isMenu = true,
+                                                        isMenu = true,
                             area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
                         )
                         .background(

@@ -52,8 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LiquidGlassSettings
@@ -119,7 +117,6 @@ fun LiquidGlassPreview(
         }
     }
 
-    val previewBackdrop = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val pillShape = RoundedCornerShape(percent = 50)
 
@@ -137,7 +134,6 @@ fun LiquidGlassPreview(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(previewBackdrop)
         ) {
             val bitmap = customBitmap
             if (bitmap != null) {
@@ -191,7 +187,7 @@ fun LiquidGlassPreview(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .navLiquidGlass(shape = pillShape, backdrop = previewBackdrop)
+                        .navLiquidGlass(shape = pillShape)
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
@@ -250,7 +246,7 @@ fun LiquidGlassPreview(
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(1f)
-                        .navLiquidGlass(shape = pillShape, backdrop = previewBackdrop),
+                        .navLiquidGlass(shape = pillShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     ThemedIcon(

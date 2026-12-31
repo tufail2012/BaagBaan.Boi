@@ -35,12 +35,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
-import com.example.ui.components.backdrop.Backdrop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -75,7 +72,6 @@ fun GlassSlider(
     enabled: Boolean = true,
     activeColor: Color = MaterialTheme.colorScheme.primary,
     inactiveColor: Color = Color(0xFF787880).copy(alpha = 0.36f),
-    backdrop: Backdrop? = null,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -112,8 +108,6 @@ fun GlassSlider(
         com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
         )
-    val trackBackdrop = rememberLayerBackdrop()
-    val vendoredBackdrop = backdrop
 
     fun fractionToValue(fraction: Float): Float {
         val range = currentRange
@@ -317,13 +311,6 @@ fun GlassSlider(
             .align(Alignment.Center)
             .fillMaxWidth()
             .height(SLIDER_TRACK_HEIGHT)
-            .then(
-                if (glassSupported) {
-                    Modifier.layerBackdrop(trackBackdrop)
-                } else {
-                    Modifier
-                }
-            )
             .clip(capsuleShape)
             .drawBehind {
                 drawRect(color = inactiveColor)
@@ -350,8 +337,6 @@ fun GlassSlider(
                 enabled = enabled,
                 reduceMotion = reduceMotion,
                 velocityDivisor = SLIDER_VELOCITY_DIVISOR,
-                backdrop = vendoredBackdrop,
-                trackBackdrop = trackBackdrop,
                 trackScaleMax = SLIDER_TRACK_SCALE_MAX,
                 lensHeight = SLIDER_LENS_HEIGHT,
                 lensAmount = SLIDER_LENS_AMOUNT,

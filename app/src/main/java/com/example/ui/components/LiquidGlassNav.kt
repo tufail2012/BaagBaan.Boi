@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -61,14 +60,13 @@ fun glassIndicatorColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.White else Color.Black
 
 /**
- * True liquid glass surface sampling [backdrop], reading all parameters from
- * [LocalLiquidGlassConfig]. Returns a solid opaque flat surface if Pure Flat
- * is active or if the specified [area] has Liquid Glass disabled.
+ * Liquid glass surface reading all parameters from [LocalLiquidGlassConfig].
+ * Returns a solid opaque flat surface if Pure Flat is active or if the specified
+ * [area] has Liquid Glass disabled.
  */
 @Composable
 fun Modifier.liquidGlassNav(
     shape: CornerBasedShape,
-    backdrop: Backdrop?,
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
 ): Modifier {
@@ -86,10 +84,9 @@ fun Modifier.liquidGlassNav(
             .background(flatBg, shape)
             .border(0.75.dp, flatBorder, shape)
     }
-    if (backdrop == null || !isGlassSupported()) return this
+    if (!isGlassSupported()) return this
     return this.navLiquidGlass(
         shape = shape,
-        backdrop = backdrop,
         isMenu = isMenu,
         area = area
     )

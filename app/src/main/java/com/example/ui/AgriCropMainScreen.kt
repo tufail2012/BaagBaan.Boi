@@ -66,19 +66,11 @@ import kotlin.math.absoluteValue
 import com.example.ui.components.AgriBottomNav
 import com.example.ui.components.AgriHeader
 import com.example.ui.components.BottomEdgeProgressiveScrim
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
-import com.example.ui.components.ScrollGlassSource
-import com.example.ui.components.LocalScrollGlassSource
-import com.example.ui.components.SCROLL_GLASS_ENABLED
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import com.example.ui.components.AgriSegmentedControl
-import com.example.ui.components.LocalDropdownGlassBackdrop
-import com.example.ui.components.LocalMorphMenuBackdrop
 import com.example.ui.components.LocalMorphMenuOverlayController
 import com.example.ui.components.MorphMenuOverlayController
 import com.example.ui.components.MorphMenuOverlayHost
@@ -124,9 +116,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import com.example.ui.components.rememberPopupBackdrop
 import com.example.data.BusinessInfoRepository
 import com.example.data.MessageTemplateRepository
 import com.example.security.AppLockManager
@@ -292,41 +281,6 @@ fun AgriCropMainScreen(
     val cropRecordsCount = filteredCropRecords.size
 
     val hazeState = remember { HazeState() }
-
-    val windowBackground = MaterialTheme.colorScheme.surface
-
-    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(windowBackground) {
-            {
-                drawRect(windowBackground)
-                drawContent()
-            }
-        }
-
-    val navGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-
-    val recordsBackdrop = rememberLayerBackdrop(
-        onDraw = paintBackdrop
-    )
-
-    val recordsContentBackdrop = rememberLayerBackdrop(
-        onDraw = paintBackdrop
-    )
-
-    val gardenContentBackdrop = rememberLayerBackdrop(
-        onDraw = paintBackdrop
-    )
-
-    val navBackdropCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val navBackdropCoordinatesProvider = remember { { navBackdropCoordinates.value } }
-    val profileMenuBackdrop = rememberPopupBackdrop(
-        backdrop = navGlassBackdrop,
-        sourceCoordinatesProvider = navBackdropCoordinatesProvider
-    )
-    val navPopupBackdrop = rememberPopupBackdrop(
-        backdrop = navGlassBackdrop,
-        sourceCoordinatesProvider = navBackdropCoordinatesProvider
-    )
 
     val snackbarHostState = remember { SnackbarHostState() }
     val morphMenuOverlayController = remember { MorphMenuOverlayController() }
@@ -861,8 +815,7 @@ fun AgriCropMainScreen(
                     },
                     onOpenInventory = { showInventoryDialog = true },
                     onOpenWorkers = { isAttendanceActive = true },
-                    modifier = modifier,
-                    backdrop = recordsBackdrop
+                    modifier = modifier
                 )
             }
             "INVENTORY" -> {
@@ -1025,9 +978,7 @@ fun AgriCropMainScreen(
                 }
 
                 CompositionLocalProvider(
-                    com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
-                    LocalMorphMenuBackdrop provides navPopupBackdrop,
-                    LocalDropdownGlassBackdrop provides profileMenuBackdrop
+                    com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState)
                 ) {
                     var isHeaderBlurActive by remember { mutableStateOf(false) }
                     LaunchedEffect(pagerState.currentPage) {
@@ -1172,8 +1123,6 @@ fun AgriCropMainScreen(
                                 },
                                 onBack = if (isAttendanceActive) ({ isAttendanceActive = false }) else if (selectedService.equals("Attendance", ignoreCase = true)) ({ viewModel.selectServiceCategory("Local Plants") }) else null,
                                 hazeState = hazeState,
-                                backdrop = navGlassBackdrop,
-                                profileBackdrop = profileMenuBackdrop,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .zIndex(20f)
@@ -1196,22 +1145,15 @@ fun AgriCropMainScreen(
                             }
 
                             CompositionLocalProvider(
-                                LocalDropdownGlassBackdrop provides profileMenuBackdrop,
                                 com.example.ui.components.LocalFloatingRefreshOverlay provides floatingRefreshOverlay
                             ) {
-                                val useLiquidGlassBackdrop = com.example.ui.theme.LiquidGlassPreference.enabled &&
-                                    !com.example.ui.theme.MaterialLookPreference.enabled &&
-                                    com.example.ui.components.isGlassSupported()
                                 val isPureFlatBackdrop = !com.example.ui.theme.LiquidGlassPreference.enabled &&
                                     !com.example.ui.theme.MaterialLookPreference.enabled
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .onGloballyPositioned { coords -> navBackdropCoordinates.value = coords }
                                         .then(
-                                            if (useLiquidGlassBackdrop) {
-                                                Modifier.layerBackdrop(navGlassBackdrop)
-                                            } else if (!com.example.ui.theme.MaterialLookPreference.enabled && !isPureFlatBackdrop) {
+                                            if (!com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled && !isPureFlatBackdrop) {
                                                 Modifier.hazeSource(state = hazeState)
                                             } else {
                                                 Modifier
@@ -1224,14 +1166,7 @@ fun AgriCropMainScreen(
                                     UserAttendanceSection(viewModel = userDashboardViewModel)
                                 } else {
                                     Box(modifier = Modifier.fillMaxSize()) {
-                                        // Dedicated Records & New Entry backdrop source boundary:
-                                        // Always captures the user's wallpaper / ambient backdrop so both
-                                        // New Entry accordion cards and Records cards sample real optical glass.
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .then(if (useLiquidGlassBackdrop) Modifier.layerBackdrop(recordsBackdrop) else Modifier)
-                                        ) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
                                             val currentTabCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
                                             val isCurrentTabGarden = currentTabCategory.equals("Garden Planning", ignoreCase = true)
                                             val isRecordsActiveNow = if (isCurrentTabGarden) gardenTabIndex == 1 else viewMode != 0
@@ -1356,12 +1291,6 @@ fun AgriCropMainScreen(
                                             val isRecordsActive = if (isGarden) gardenTabIndex == 1 else viewMode != 0
                                             val activeTabListState = if (isRecordsActive) recordsListState else formListState
 
-                                            val pageScrollLayer = rememberLayerBackdrop()   // NO onDraw argument: must stay transparent
-                                            val pageCombinedBackdrop = rememberCombinedBackdrop(recordsBackdrop, pageScrollLayer)
-                                            val pageScrollGlass = remember(pageScrollLayer, pageCombinedBackdrop) {
-                                                ScrollGlassSource(pageScrollLayer, pageCombinedBackdrop)
-                                            }
-
                                             LaunchedEffect(activeTabListState, isRecordsActive, pagerState.currentPage, page) {
                                                 if (pagerState.currentPage == page) {
                                                     androidx.compose.runtime.snapshotFlow {
@@ -1377,8 +1306,7 @@ fun AgriCropMainScreen(
                                             }
 
                                             val pagerReducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
-                                            CompositionLocalProvider(LocalScrollGlassSource provides (if (SCROLL_GLASS_ENABLED) pageScrollGlass else null)) {
-                                                Box(
+                                            Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
                                                         .pageOpenRise(pagerState = pagerState, page = page, navTarget = navRiseTarget, navTick = navRiseTick)
@@ -1417,8 +1345,6 @@ fun AgriCropMainScreen(
                                                             themeMode = themeMode,
                                                             selectedColorHex = effectiveAccentHex,
                                                             hazeState = hazeState,
-                                                            backdrop = recordsBackdrop,
-                                                            contentBackdrop = gardenContentBackdrop,
                                                             onSelectThemeMode = onGardenSelectThemeMode,
                                                             onSelectColorHex = onGardenSelectColorHex,
                                                             searchQuery = searchQuery,
@@ -1463,18 +1389,14 @@ fun AgriCropMainScreen(
                                                                     viewModel = viewModel,
                                                                     pageCategory = tabCategory,
                                                                     hazeState = hazeState,
-                                                                    backdrop = recordsBackdrop,
                                                                     lazyListState = formListState
                                                                 )
                                                                 else -> {
-                                                                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records with parent backdrop source boundary")
                                                                     com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
                                                                     FarmerRecordsScreen(
                                                                         viewModel = viewModel,
                                                                         pageCategory = tabCategory,
                                                                         hazeState = hazeState,
-                                                                        backdrop = recordsBackdrop,
-                                                                        contentBackdrop = recordsContentBackdrop,
                                                                         listState = recordsListState,
                                                                         onOpenVarietyQuantity = onOpenVarietyQuantity
                                                                     )
@@ -1551,7 +1473,6 @@ fun AgriCropMainScreen(
                                         onCategorySelected = onBottomNavCategorySelected,
                                         hazeState = hazeState,
                                         accentColor = sectionAccentColor,
-                                        glassBackdrop = navGlassBackdrop,
                                         pagerState = pagerState
                                     )
                                 },
@@ -1665,8 +1586,7 @@ fun AgriCropMainScreen(
                         onDelete = onDeleteCropDetail,
                         onUpdateRecord = onUpdateCropDetail,
                         customPaletteColor = parsedPaletteColor,
-                        hazeState = hazeState,
-                        backdrop = null
+                        hazeState = hazeState
                     )
                 }
             }
@@ -1836,7 +1756,6 @@ fun AgriCropMainScreen(
                 .fillMaxSize()
                 .zIndex(999f)
         )
-    }
     }
 }
 

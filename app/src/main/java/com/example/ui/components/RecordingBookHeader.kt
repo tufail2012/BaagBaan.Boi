@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -44,7 +43,6 @@ fun RecordingBookHeader(
     count: Int,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null,
     isSummaryCollapsed: Boolean = false,
     onToggleSummaryCollapse: (() -> Unit)? = null,
     onShareBookSummary: (() -> Unit)? = null
@@ -58,8 +56,6 @@ fun RecordingBookHeader(
     title
     @Suppress("UNUSED_EXPRESSION")
     hazeState
-    @Suppress("UNUSED_EXPRESSION")
-    backdrop
 
     val mutedLabelColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.62f) else Color(0xFF64748B)
     val calmPillBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)

@@ -106,9 +106,6 @@ import com.example.ui.theme.MaterialLookPreference
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
@@ -139,7 +136,6 @@ private val ErrorPillBorder = Color(0xFFFCA5A5)
 @Composable
 private fun Modifier.qrGlassControl(
     shape: CornerBasedShape,
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     isError: Boolean = false
 ): Modifier {
@@ -151,12 +147,11 @@ private fun Modifier.qrGlassControl(
     val glassBorder = GlassRimWhite.copy(alpha = 0.24f)
 
     return when {
-        liquidActive && backdrop != null -> {
+        liquidActive -> {
             this
                 .clip(shape)
                 .liquidGlassNav(
                     shape = shape,
-                    backdrop = backdrop,
                     area = LiquidGlassArea.NAV_AND_HEADER
                 )
                 .background(
@@ -373,7 +368,6 @@ fun QrScannerDialog(
         label = "QrScanBeamProgress"
     )
 
-    val qrCameraBackdrop = rememberLayerBackdrop()
     val qrHazeState = remember { HazeState() }
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val useFrostedOuterMask = supportsBlur && (
@@ -393,8 +387,7 @@ fun QrScannerDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(qrCameraBackdrop)
-                    .hazeSource(state = qrHazeState)
+                        .hazeSource(state = qrHazeState)
             ) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -726,8 +719,7 @@ fun QrScannerDialog(
                                 .widthIn(max = 320.dp)
                                 .qrGlassControl(
                                     shape = pillShape,
-                                    backdrop = qrCameraBackdrop,
-                                    hazeState = qrHazeState,
+                                                                        hazeState = qrHazeState,
                                     isError = isError
                                 )
                                 .padding(horizontal = 18.dp, vertical = 10.dp)
@@ -767,8 +759,7 @@ fun QrScannerDialog(
                     .padding(bottom = 28.dp)
                     .qrGlassControl(
                         shape = dockShape,
-                        backdrop = qrCameraBackdrop,
-                        hazeState = qrHazeState
+                                                hazeState = qrHazeState
                     )
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag("qr_bottom_glass_dock"),
@@ -987,7 +978,6 @@ fun QrScannerDialog(
         }
 
         // Top Floating Liquid Glass Bar (Always visible across both Camera and Permission states)
-        val topBarBackdrop = if (hasCameraPermission) qrCameraBackdrop else null
         val topBarHazeState = if (hasCameraPermission) qrHazeState else null
         val titlePillShape = RoundedCornerShape(percent = 50)
         Row(
@@ -1008,8 +998,7 @@ fun QrScannerDialog(
                         .size(44.dp)
                         .qrGlassControl(
                             shape = CircleShape,
-                            backdrop = topBarBackdrop,
-                            hazeState = topBarHazeState
+                                                        hazeState = topBarHazeState
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1026,8 +1015,7 @@ fun QrScannerDialog(
                 modifier = Modifier
                     .qrGlassControl(
                         shape = titlePillShape,
-                        backdrop = topBarBackdrop,
-                        hazeState = topBarHazeState
+                                                hazeState = topBarHazeState
                     )
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center

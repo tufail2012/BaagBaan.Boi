@@ -124,9 +124,6 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.common.api.ApiException
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import kotlinx.coroutines.Dispatchers
@@ -469,14 +466,6 @@ fun BackupRestoreDialog(
         val paintBgColor = if (wpActive) Color.Transparent else pageBg
         val vaultHazeState = remember { HazeState() }
         val scrollState = rememberScrollState()
-        val vaultPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(paintBgColor) {
-            {
-                drawRect(paintBgColor)
-                drawContent()
-            }
-        }
-        val vaultScrollBackdrop = rememberLayerBackdrop(onDraw = vaultPaintBackdrop)
-        val pageGlassBackdrop = rememberLayerBackdrop(onDraw = vaultPaintBackdrop)
         val isVaultCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
         Box(
@@ -490,14 +479,11 @@ fun BackupRestoreDialog(
                     .fillMaxSize()
                     .background(paintBgColor)
                     .hazeSource(state = vaultHazeState)
-                    .layerBackdrop(vaultScrollBackdrop)
             ) {
-                // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(paintBgColor)
-                        .layerBackdrop(pageGlassBackdrop)
                 ) {
                     if (wpActive) {
                         PremiumGlassAmbientBackdrop(
@@ -511,8 +497,7 @@ fun BackupRestoreDialog(
                     }
                 }
                 CompositionLocalProvider(
-                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN,
-                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN
                 ) {
                 Column(
                     modifier = Modifier
@@ -697,8 +682,7 @@ fun BackupRestoreDialog(
                         onSelect = { selectedTab = it },
                         onSelectFromDrag = { selectedTab = it },
                         testTags = listOf("backup_tab_drive", "backup_tab_local", "backup_tab_json"),
-                        backdrop = null,
-                        hazeState = null,
+                                                hazeState = null,
                         accentColor = accentColor,
                         barHeight = 46.dp,
                         tabContent = { index, isSelected, _ ->
@@ -791,8 +775,7 @@ fun BackupRestoreDialog(
                                                 description = "24-Hour Automatic Cloud Sync",
                                                 activeColor = VaultBlue,
                                                 inactiveColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
-                                                backdrop = null
-                                            )
+                                                                                            )
                                         }
 
                                         HorizontalDivider(color = dividerColor, modifier = Modifier.padding(start = 60.dp))
@@ -1339,8 +1322,7 @@ fun BackupRestoreDialog(
                 isCollapsed = isVaultCollapsed,
                 onBack = onDismiss,
                 hazeState = vaultHazeState,
-                backdrop = vaultScrollBackdrop,
-                isDark = isDark,
+                                isDark = isDark,
                 isAmoled = isAmoled,
                 backButtonTestTag = "backup_back_button",
                 modifier = Modifier.align(Alignment.TopCenter),

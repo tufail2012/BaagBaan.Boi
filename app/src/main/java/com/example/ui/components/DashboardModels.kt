@@ -32,7 +32,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.util.WhatsAppHelper
-import com.example.ui.components.backdrop.Backdrop
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -533,7 +532,6 @@ internal fun computeDashboardSnapshot(
  */
 @Composable
 internal fun Modifier.dashboardCardSurface(
-    backdrop: Backdrop?,
     shape: Shape = appCardShape(),
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
@@ -545,19 +543,17 @@ internal fun Modifier.dashboardCardSurface(
     val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
     return when {
-        isLiquidGlass && backdrop != null && isGlassSupported() -> {
+        isLiquidGlass && isGlassSupported() -> {
             this
                 .clip(cornerShape)
                 .liquidGlassNav(
                     shape = cornerShape,
-                    backdrop = backdrop,
                     area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                 )
                 .glassEdge(cornerShape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
         }
         isMaterialLook -> {
             this.material3SoftBlurCard(
-                backdrop = backdrop,
                 shape = cornerShape
             )
         }

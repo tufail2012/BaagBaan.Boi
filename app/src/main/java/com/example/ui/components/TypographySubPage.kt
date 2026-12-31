@@ -98,10 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import android.graphics.Color as AndroidColor
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.settingsGroupSurfaceColor
@@ -252,16 +249,7 @@ fun TypographySubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -274,14 +262,11 @@ fun TypographySubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for sliders & segmented pill.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -295,8 +280,7 @@ fun TypographySubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             Column(
                 modifier = Modifier
@@ -469,7 +453,6 @@ fun TypographySubPage(
                 }
 
                 val density = LocalDensity.current
-                val fontWheelBackdrop = rememberLayerBackdrop()
                 val lensShape = remember { RoundedCornerShape(28.dp) }
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
@@ -570,11 +553,8 @@ fun TypographySubPage(
                                 )
                         )
 
-                        // Scrolling drum recorded transparently into sibling fontWheelBackdrop (never cyclic).
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .layerBackdrop(fontWheelBackdrop)
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             LazyColumn(
                                 state = fontListState,
@@ -698,8 +678,6 @@ fun TypographySubPage(
 
                         // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
                         WheelActiveOpticalLens(
-                            wheelListBackdrop = fontWheelBackdrop,
-                            backdropBaseColor = cardFill,
                             shape = lensShape,
                             lensProgress = fontLensProgress,
                             isDark = isDark,
@@ -805,7 +783,6 @@ fun TypographySubPage(
                             },
                             valueRange = DisplayPreferences.MIN_FONT_SCALE..DisplayPreferences.MAX_FONT_SCALE,
                             activeColor = currentAccentColor,
-                            backdrop = controlsBackdrop,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("font_size_slider")
@@ -875,7 +852,6 @@ fun TypographySubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "font_visibility_glass_pill"
                         )
                     }
@@ -1237,7 +1213,6 @@ fun TypographySubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "typography_back_button",

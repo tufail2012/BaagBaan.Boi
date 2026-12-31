@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.AppThemeMode
 import com.example.ui.components.security.SettingsInsetDivider
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -87,8 +86,6 @@ import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.NavIndicatorStyle
 import com.example.ui.theme.NumberGrouping
 import com.example.ui.theme.UiDensity
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.util.Calendar
@@ -168,16 +165,7 @@ fun LayoutStyleSubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -190,14 +178,11 @@ fun LayoutStyleSubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for segmented pills & toggles.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -211,8 +196,7 @@ fun LayoutStyleSubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             Column(
                 modifier = Modifier
@@ -266,7 +250,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "header_style_pill"
                         )
                         Text(
@@ -303,8 +286,7 @@ fun LayoutStyleSubPage(
                                 },
                                 modifier = Modifier.testTag("nav_show_labels_switch"),
                                 description = "Show tab labels",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -343,7 +325,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "nav_indicator_style_pill"
                         )
                         Text(
@@ -391,7 +372,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "card_shadow_level_pill"
                         )
                         Text(
@@ -424,8 +404,7 @@ fun LayoutStyleSubPage(
                                 },
                                 modifier = Modifier.testTag("card_border_switch"),
                                 description = "Card border",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -468,7 +447,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "density_level_pill"
                         )
                         Text(
@@ -527,7 +505,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "input_field_style_pill"
                         )
                         Text(
@@ -566,8 +543,7 @@ fun LayoutStyleSubPage(
                                 },
                                 modifier = Modifier.testTag("section_accent_switch"),
                                 description = "Per-section accent",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -610,7 +586,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "number_grouping_pill"
                         )
                         val sampleSmall = AppFormatter.formatSampleNumber(numberGrouping, 181500L)
@@ -652,7 +627,6 @@ fun LayoutStyleSubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "date_format_pill"
                         )
                         val sampleDate = AppFormatter.formatSampleDate(dateDisplayFormat, sampleDateMillis)
@@ -714,7 +688,6 @@ fun LayoutStyleSubPage(
                             },
                             valueRange = DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA..DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA,
                             activeColor = currentAccentColor,
-                            backdrop = controlsBackdrop,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("dialog_scrim_alpha_slider")
@@ -787,7 +760,6 @@ fun LayoutStyleSubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "layout_style_back_button",

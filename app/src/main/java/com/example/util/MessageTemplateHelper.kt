@@ -48,7 +48,6 @@ import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurCard
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -132,7 +131,6 @@ fun MessagePreviewComponent(
     generatedMessage: String,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -142,7 +140,7 @@ fun MessagePreviewComponent(
     val pillShape = RoundedCornerShape(24.dp)
     val cardShape = RoundedCornerShape(16.dp)
     val isMaterialLook = MaterialLookPreference.enabled
-    val useRealGlass = !isMaterialLook && LiquidGlassPreference.enabled && backdrop != null && isGlassSupported()
+    val useRealGlass = !isMaterialLook && LiquidGlassPreference.enabled && isGlassSupported()
 
     Surface(
         modifier = modifier
@@ -161,11 +159,10 @@ fun MessagePreviewComponent(
             .then(
                 when {
                     isMaterialLook -> Modifier.material3SoftBlurCard(
-                        backdrop = backdrop,
                         shape = cardShape
                     )
                     useRealGlass -> Modifier
-                        .liquidGlassNav(shape = cardShape, backdrop = backdrop)
+                        .liquidGlassNav(shape = cardShape)
                         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, cardShape)
                     hazeState != null -> Modifier
                         .hazeEffect(
@@ -326,17 +323,17 @@ fun MessagePreviewComponent(
                                 shape = innerPreviewShape
                             )
                             .clip(innerPreviewShape)
-                            .liquidGlassNav(shape = innerPreviewShape, backdrop = backdrop)
+                            .liquidGlassNav(shape = innerPreviewShape)
                             .then(
-                                if (backdrop == null || !isGlassSupported()) {
+                                if (!isGlassSupported()) {
                                     Modifier.background(if (isDark) Color(0xFF141518) else Color(0xFFFFFFFF))
                                 } else {
                                     Modifier
                                 }
                             )
                             .border(
-                                width = if (backdrop != null && isGlassSupported()) GLASS_EDGE_WIDTH else 1.dp,
-                                brush = if (backdrop != null && isGlassSupported()) {
+                                width = if (isGlassSupported()) GLASS_EDGE_WIDTH else 1.dp,
+                                brush = if (isGlassSupported()) {
                                     GLASS_EDGE_COLOR
                                 } else {
                                     SolidColor(if (isDark) Color(0xFF2A2C36) else Color(0xFFE2E8F0))

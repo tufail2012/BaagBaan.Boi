@@ -85,9 +85,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import dev.chrisbanes.haze.HazeState
@@ -216,14 +213,6 @@ fun RecycleBinDialog(
         val paintBgColor = if (wpActive) Color.Transparent else pageBg
         val binListState = rememberLazyListState()
         val binHazeState = remember { HazeState() }
-        val binPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(paintBgColor) {
-            {
-                drawRect(paintBgColor)
-                drawContent()
-            }
-        }
-        val binScrollBackdrop = rememberLayerBackdrop(onDraw = binPaintBackdrop)
-        val pageGlassBackdrop = rememberLayerBackdrop(onDraw = binPaintBackdrop)
         val isBinCollapsed by rememberIsLargeTitleCollapsed(binListState)
 
         Box(
@@ -237,14 +226,11 @@ fun RecycleBinDialog(
                     .fillMaxSize()
                     .background(paintBgColor)
                     .hazeSource(state = binHazeState)
-                    .layerBackdrop(binScrollBackdrop)
             ) {
-                // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(paintBgColor)
-                        .layerBackdrop(pageGlassBackdrop)
                 ) {
                     if (wpActive) {
                         PremiumGlassAmbientBackdrop(
@@ -258,8 +244,7 @@ fun RecycleBinDialog(
                     }
                 }
                 CompositionLocalProvider(
-                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN,
-                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN
                 ) {
                 if (deletedItems.isEmpty()) {
                     Box(
@@ -668,8 +653,7 @@ fun RecycleBinDialog(
                 isCollapsed = isBinCollapsed || deletedItems.isEmpty(),
                 onBack = onDismissRequest,
                 hazeState = binHazeState,
-                backdrop = binScrollBackdrop,
-                isDark = effectiveDark,
+                                isDark = effectiveDark,
                 isAmoled = isAmoled,
                 backButtonTestTag = "recycle_bin_back_button",
                 modifier = Modifier.align(Alignment.TopCenter),

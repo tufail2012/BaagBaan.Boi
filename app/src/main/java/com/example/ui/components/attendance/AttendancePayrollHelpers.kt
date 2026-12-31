@@ -60,7 +60,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
-import com.example.ui.components.backdrop.Backdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -190,7 +189,6 @@ internal data class AttendanceQuickDayItem(
  */
 @Composable
 internal fun Modifier.attendanceWalletCardSurface(
-    backdrop: Backdrop?,
     cornerRadius: Dp = 28.dp,
     isDark: Boolean,
     isAmoled: Boolean,
@@ -234,7 +232,6 @@ internal fun Modifier.attendanceWalletCardSurface(
             )
         isMaterial -> this
             .material3SoftBlurSurface(
-                backdrop = backdrop,
                 shape = shape,
                 blurRadius = 24.dp,
                 darkAlpha = if (elevateSpecular) 0.86f else 0.76f,
@@ -261,9 +258,8 @@ internal fun Modifier.attendanceWalletCardSurface(
                 ),
                 shape
             )
-        backdrop != null && isGlassSupported() -> this
+        isGlassSupported() -> this
             .recordsLiquidGlass(
-                backdrop = backdrop,
                 shape = shape,
                 area = LiquidGlassArea.DASHBOARD_AND_TOOLS
             )

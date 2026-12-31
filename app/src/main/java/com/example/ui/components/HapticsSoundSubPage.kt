@@ -78,7 +78,6 @@ import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.components.security.SettingsInsetDivider
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -98,8 +97,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -154,16 +151,7 @@ fun HapticsSoundSubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     val areaSpecs = remember {
@@ -229,14 +217,11 @@ fun HapticsSoundSubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for glass toggles & segmented drag pill.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -250,8 +235,7 @@ fun HapticsSoundSubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             DisablePlatformOverscroll {
             Column(
@@ -299,8 +283,7 @@ fun HapticsSoundSubPage(
                                 },
                                 modifier = Modifier.testTag("haptics_master_switch"),
                                 description = "Master Haptic Feedback",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -378,7 +361,6 @@ fun HapticsSoundSubPage(
                             suppressDefaultHaptics = true,
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "haptic_strength_glass_pill"
                         )
                     }
@@ -408,8 +390,7 @@ fun HapticsSoundSubPage(
                                 },
                                 modifier = Modifier.testTag("tactile_click_sound_switch"),
                                 description = "Tactile UI Click Sound",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = {
@@ -563,7 +544,6 @@ fun HapticsSoundSubPage(
                                         },
                                         valueRange = HapticScopePreferences.MIN_TOUCH_SOUND_VOLUME..HapticScopePreferences.MAX_TOUCH_SOUND_VOLUME,
                                         activeColor = currentAccentColor,
-                                        backdrop = controlsBackdrop,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("touch_sound_volume_slider")
@@ -654,8 +634,7 @@ fun HapticsSoundSubPage(
                                         },
                                         modifier = Modifier.testTag(spec.testTag),
                                         description = spec.title,
-                                        activeColor = currentAccentColor,
-                                        backdrop = controlsBackdrop
+                                        activeColor = currentAccentColor
                                     )
                                 },
                                 onClick = if (hapticsEnabled) {
@@ -709,7 +688,6 @@ fun HapticsSoundSubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "haptics_sound_back_button",

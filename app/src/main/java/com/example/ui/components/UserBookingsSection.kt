@@ -75,14 +75,12 @@ import com.example.data.UserBooking
 import com.example.ui.UserDashboardViewModel
 
 import com.example.ui.theme.appCardShape
-import com.example.ui.components.backdrop.Backdrop
 
 @Composable
 fun UserBookingsSection(
     viewModel: UserDashboardViewModel,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null
-) {
+    ) {
     val bookings by viewModel.filteredBookings.collectAsState()
     val allBookings by viewModel.rawBookings.collectAsState()
     val isLoading by viewModel.isLoadingBookings.collectAsState()
@@ -362,8 +360,7 @@ fun UserBookingsSection(
                         BookingCardItem(
                             booking = booking,
                             onDelete = { bookingToDelete = booking },
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         )
                     }
@@ -378,7 +375,6 @@ fun BookingCardItem(
     booking: UserBooking,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
 ) {
@@ -397,8 +393,7 @@ fun BookingCardItem(
         modifier = modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled
             )

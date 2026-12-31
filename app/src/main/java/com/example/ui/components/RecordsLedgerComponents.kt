@@ -102,7 +102,6 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.example.util.countedQuantity
-import com.example.ui.components.backdrop.Backdrop
 import java.util.Locale
 
 enum class RecordsSortOrder(val label: String) {
@@ -264,7 +263,6 @@ internal fun rankAndSortBookRecords(
  */
 @Composable
 internal fun Modifier.recordsCardSurface(
-    backdrop: Backdrop?,
     shape: Shape = appCardShape(),
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
@@ -279,16 +277,14 @@ internal fun Modifier.recordsCardSurface(
     val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
     val baseModifier = when {
-        isLiquidGlass && backdrop != null && isGlassSupported() -> {
+        isLiquidGlass && isGlassSupported() -> {
             this.recordsLiquidGlass(
-                backdrop = backdrop,
                 shape = cornerShape,
                 area = area
             )
         }
         isMaterialLook -> {
             this.material3SoftBlurCard(
-                backdrop = backdrop,
                 shape = cornerShape
             )
         }
@@ -654,8 +650,7 @@ internal fun CompactFarmerRecordRow(
     inSelectionMode: Boolean,
     onToggleSelect: () -> Unit,
     onOpenDetail: () -> Unit,
-    backdrop: Backdrop? = null,
-    paletteColor: Color = MaterialTheme.colorScheme.primary
+        paletteColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptics = rememberHaptics()
     val visLevel = LocalFontVisibilityLevel.current
@@ -697,8 +692,7 @@ internal fun CompactFarmerRecordRow(
         modifier = Modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = rowShape,
+                                shape = rowShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = if (isSelected) paletteColor else null,
@@ -1230,8 +1224,7 @@ internal fun FloatingMultiSelectBar(
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     onExitSelection: () -> Unit,
-    backdrop: Backdrop?,
-    accentColor: Color,
+        accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier
@@ -1255,8 +1248,7 @@ internal fun FloatingMultiSelectBar(
         modifier = modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = barShape,
+                                shape = barShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = accentColor.copy(alpha = 0.45f),

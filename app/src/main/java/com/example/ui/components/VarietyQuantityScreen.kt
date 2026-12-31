@@ -92,9 +92,6 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.boostTextWeight
 import com.example.util.VarietyQuantityRow
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +108,6 @@ fun VarietyQuantityScreen(
     unitLabel: String,
     isDark: Boolean,
     paletteAccent: Color,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     totalBookings: Int? = null,
     wallpaperScreen: WallpaperScreen = WallpaperScreen.RECORDS,
@@ -142,20 +138,6 @@ fun VarietyQuantityScreen(
     val listState = rememberLazyListState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
     val localHazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor, wpActive) {
-        {
-            if (!wpActive) {
-                drawRect(paintBgColor)
-            }
-            drawContent()
-        }
-    }
-    // Strictly non-cyclic 2-layer composite backdrop:
-    //   - Layer A (closed sibling Box): records ONLY wallpaper / pageBackgroundBrush into ambientBackdrop.
-    //   - Layer B (LazyColumn cards): sample ONLY ambientBackdrop (NEVER headerBackdrop).
-    //   - Outer composite Box: records Layer A + Layer B into headerBackdrop for floating Top Bar & scrim.
-    val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editingRow by remember { mutableStateOf<VarietyQuantityRow?>(null) }
@@ -208,13 +190,10 @@ fun VarietyQuantityScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = localHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Layer A: Closed background-only sibling Box (NEVER wraps LazyColumn!)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(ambientBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -232,9 +211,7 @@ fun VarietyQuantityScreen(
                 }
             }
 
-            // Layer B: Scrolling content (cards sample ONLY ambientBackdrop)
             CompositionLocalProvider(
-                LocalDropdownGlassBackdrop provides ambientBackdrop,
                 LocalAppGlassHazeState provides localHazeState
             ) {
                 DisablePlatformOverscroll {
@@ -269,8 +246,7 @@ fun VarietyQuantityScreen(
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 paletteAccent = paletteAccent,
-                                backdrop = ambientBackdrop,
-                                cornerRadius = 24.dp,
+                                                                cornerRadius = 24.dp,
                                 tintStrength = if (isDarkOrAmoled) 0.12f else 0.07f,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -381,8 +357,7 @@ fun VarietyQuantityScreen(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     paletteAccent = paletteAccent,
-                                    backdrop = ambientBackdrop,
-                                    cornerRadius = 25.dp,
+                                                                        cornerRadius = 25.dp,
                                     tintStrength = 0f,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -459,8 +434,7 @@ fun VarietyQuantityScreen(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     paletteAccent = paletteAccent,
-                                    backdrop = ambientBackdrop,
-                                    cornerRadius = 20.dp,
+                                                                        cornerRadius = 20.dp,
                                     tintStrength = 0f,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -482,8 +456,7 @@ fun VarietyQuantityScreen(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     paletteAccent = paletteAccent,
-                                    backdrop = ambientBackdrop,
-                                    cornerRadius = 20.dp,
+                                                                        cornerRadius = 20.dp,
                                     tintStrength = 0f,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -519,8 +492,7 @@ fun VarietyQuantityScreen(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     paletteAccent = paletteAccent,
-                                    backdrop = ambientBackdrop,
-                                    cornerRadius = 20.dp,
+                                                                        cornerRadius = 20.dp,
                                     tintStrength = 0f,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -703,7 +675,6 @@ fun VarietyQuantityScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = localHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "variety_quantity_back_button",
@@ -733,8 +704,7 @@ fun VarietyQuantityScreen(
         editingRow?.let { targetRow ->
             if (onRenameOrMergeVariety != null) {
                 CompositionLocalProvider(
-                    LocalDropdownGlassBackdrop provides null,
-                    LocalAppGlassHazeState provides null
+                            LocalAppGlassHazeState provides null
                 ) {
                     RenameOrMergeVarietyDialog(
                         targetRow = targetRow,
@@ -1024,7 +994,6 @@ private fun VarietyQuantityGlassCard(
     isDark: Boolean,
     isAmoled: Boolean,
     paletteAccent: Color,
-    backdrop: Backdrop?,
     cornerRadius: androidx.compose.ui.unit.Dp = 20.dp,
     tintStrength: Float = 0f,
     modifier: Modifier = Modifier,
@@ -1035,8 +1004,7 @@ private fun VarietyQuantityGlassCard(
     val glassOn = !isMaterialLook &&
         LiquidGlassPreference.enabled &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
 
     val baseSurface = when {
         isAmoled -> Color(0xFF141416)
@@ -1055,8 +1023,7 @@ private fun VarietyQuantityGlassCard(
                 when {
                     glassOn -> Modifier
                         .recordsLiquidGlass(
-                            backdrop = backdrop,
-                            shape = cardShape,
+                                                        shape = cardShape,
                             area = LiquidGlassArea.RECORDS_AND_CARDS
                         )
                         .then(
@@ -1074,8 +1041,7 @@ private fun VarietyQuantityGlassCard(
                         )
                     isMaterialLook -> Modifier
                         .material3SoftBlurSurface(
-                            backdrop = backdrop,
-                            shape = cardShape,
+                                                        shape = cardShape,
                             blurRadius = 20.dp,
                             darkAlpha = if (isAmoled) 0.84f else 0.72f,
                             lightAlpha = 0.88f

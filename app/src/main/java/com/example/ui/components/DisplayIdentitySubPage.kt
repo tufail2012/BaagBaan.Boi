@@ -131,10 +131,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.R
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
@@ -321,16 +318,7 @@ fun DisplayIdentitySubPage(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
     val glassCardActive = LiquidGlassPreference.enabled &&
         isGlassSupported() &&
@@ -346,14 +334,11 @@ fun DisplayIdentitySubPage(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for toggles & sliders (captures wallpaper or solid bg).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(controlsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -367,8 +352,7 @@ fun DisplayIdentitySubPage(
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             Column(
                 modifier = Modifier
@@ -442,7 +426,6 @@ fun DisplayIdentitySubPage(
                         isAmoled = isAmoled,
                         isDark = isDark
                     ) {
-                        val iconWheelBackdrop = rememberLayerBackdrop()
                         val iconLensShape = remember { RoundedCornerShape(28.dp) }
                         val iconLensProgress = rememberWheelLensProgress(
                             isMoving = isIconWheelUnlocked || iconListState.isScrollInProgress
@@ -536,11 +519,8 @@ fun DisplayIdentitySubPage(
                                         )
                                 )
 
-                                // Sibling horizontal icon roller captured transparently into iconWheelBackdrop.
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .layerBackdrop(iconWheelBackdrop)
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
                                     LazyRow(
                                         state = iconListState,
@@ -697,8 +677,6 @@ fun DisplayIdentitySubPage(
 
                             // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
                             WheelActiveOpticalLens(
-                                wheelListBackdrop = iconWheelBackdrop,
-                                backdropBaseColor = cardFill,
                                 shape = iconLensShape,
                                 lensProgress = iconLensProgress,
                                 isDark = isDark,
@@ -834,7 +812,6 @@ fun DisplayIdentitySubPage(
                         isAmoled = isAmoled,
                         isDark = isDark
                     ) {
-                        val tabWheelBackdrop = rememberLayerBackdrop()
                         val tabLensShape = remember { RoundedCornerShape(24.dp) }
                         val tabLensProgress = rememberWheelLensProgress(
                             isMoving = isTabWheelUnlocked || tabListState.isScrollInProgress
@@ -925,9 +902,7 @@ fun DisplayIdentitySubPage(
                             )
 
                             Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .layerBackdrop(tabWheelBackdrop)
+                                modifier = Modifier.fillMaxSize()
                             ) {
                                 LazyColumn(
                                     state = tabListState,
@@ -1010,8 +985,6 @@ fun DisplayIdentitySubPage(
 
                         // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
                         WheelActiveOpticalLens(
-                            wheelListBackdrop = tabWheelBackdrop,
-                            backdropBaseColor = cardFill,
                             shape = tabLensShape,
                             lensProgress = tabLensProgress,
                             isDark = isDark,
@@ -1091,7 +1064,6 @@ fun DisplayIdentitySubPage(
                             },
                             hazeState = headerHazeState,
                             accentColor = currentAccentColor,
-                            backdrop = controlsBackdrop,
                             optionTestTags = remember { RefreshRateMode.entries.map { "refresh_rate_option_${it.id}" } },
                             barHeight = 46.dp,
                             fontSize = 13.sp,
@@ -1208,7 +1180,6 @@ fun DisplayIdentitySubPage(
                             },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            pageBackdrop = vendoredControlsBackdrop,
                             containerTestTag = "display_identity_header_style_pill"
                         )
 
@@ -1255,8 +1226,7 @@ fun DisplayIdentitySubPage(
                                 onCheckedChange = { IconPresetSettings.setEnabled(context, it) },
                                 modifier = Modifier.testTag("icon_preset_switch"),
                                 description = "Default Icon Colours",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
+                                activeColor = currentAccentColor
                             )
                         },
                         onClick = { IconPresetSettings.setEnabled(context, !IconPresetSettings.enabled) }
@@ -1330,7 +1300,6 @@ fun DisplayIdentitySubPage(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "display_identity_back_button",

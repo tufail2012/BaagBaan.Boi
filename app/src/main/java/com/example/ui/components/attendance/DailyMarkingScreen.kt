@@ -89,9 +89,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -234,14 +231,6 @@ fun DailyMarkingScreen(
     val animatedRowIds = remember { mutableSetOf<Any>() }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
-        {
-            drawRect(canvasBg)
-            drawContent()
-        }
-    }
-    val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     val dailyWallpaperActive = com.example.ui.components.isWallpaperActiveFor(
@@ -255,13 +244,11 @@ fun DailyMarkingScreen(
                 .fillMaxSize()
                 .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
-                    .layerBackdrop(screenBackdrop)
             ) {
                 if (dailyWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -302,8 +289,7 @@ fun DailyMarkingScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .attendanceWalletCardSurface(
-                                    backdrop = screenBackdrop,
-                                    cornerRadius = 22.dp,
+                                                                        cornerRadius = 22.dp,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     tintAccent = accentColor,
@@ -450,8 +436,7 @@ fun DailyMarkingScreen(
                                         enabled = activeWorkers.isNotEmpty()
                                     )
                                     .attendanceWalletCardSurface(
-                                        backdrop = screenBackdrop,
-                                        cornerRadius = 50.dp,
+                                                                                cornerRadius = 50.dp,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         tintAccent = accentColor,
@@ -521,8 +506,7 @@ fun DailyMarkingScreen(
                                 modifier = Modifier
                                     .height(40.dp)
                                     .attendanceWalletCardSurface(
-                                        backdrop = screenBackdrop,
-                                        cornerRadius = 50.dp,
+                                                                                cornerRadius = 50.dp,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         tintAccent = accentColor,
@@ -564,8 +548,7 @@ fun DailyMarkingScreen(
                                     .fillMaxWidth()
                                     .padding(top = 12.dp)
                                     .attendanceWalletCardSurface(
-                                        backdrop = screenBackdrop,
-                                        cornerRadius = 24.dp,
+                                                                                cornerRadius = 24.dp,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         tintAccent = accentColor,
@@ -617,8 +600,7 @@ fun DailyMarkingScreen(
                                     worker = worker,
                                     currentStatus = currentStatus,
                                     palette = palette,
-                                    backdrop = screenBackdrop,
-                                    accentColor = accentColor,
+                                                                        accentColor = accentColor,
                                     onSelectStatus = { status ->
                                         haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                         if (currentStatus == status) {
@@ -641,7 +623,6 @@ fun DailyMarkingScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onNavigateBack,
             hazeState = hazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "daily_marking_back_button",
@@ -752,7 +733,6 @@ private fun DailyMarkingWorkerRow(
     worker: Worker,
     currentStatus: AttendanceStatus?,
     palette: AttendancePalette,
-    backdrop: LayerBackdrop?,
     accentColor: Color,
     onSelectStatus: (AttendanceStatus) -> Unit
 ) {
@@ -768,7 +748,6 @@ private fun DailyMarkingWorkerRow(
         modifier = Modifier
             .fillMaxWidth()
             .attendanceWalletCardSurface(
-                backdrop = backdrop,
                 cornerRadius = 20.dp,
                 isDark = palette.isDark,
                 isAmoled = palette.isAmoled,

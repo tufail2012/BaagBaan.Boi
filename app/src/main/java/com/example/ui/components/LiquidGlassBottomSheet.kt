@@ -116,7 +116,7 @@ fun LiquidGlassBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inWindowHost = LocalInWindowDialogHost.current
-    val rootBackdrop = LocalRootDialogBackdrop.current
+    val inWindowGlassHostAvailable = LocalInWindowGlassHostAvailable.current
     val isAlreadyInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
 
     val useLiquidSheet = isGlassSupported() &&
@@ -124,12 +124,12 @@ fun LiquidGlassBottomSheet(
         !MaterialLookPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS) &&
         inWindowHost != null &&
-        rootBackdrop != null &&
+        inWindowGlassHostAvailable &&
         !isAlreadyInSeparateWindow
 
     val topSheetShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
 
-    if (useLiquidSheet && inWindowHost != null && rootBackdrop != null) {
+    if (useLiquidSheet && inWindowHost != null) {
         val pushBackState = LocalSheetPushBackState.current
         DisposableEffect(pushBackState) {
             pushBackState?.acquire()
@@ -149,7 +149,6 @@ fun LiquidGlassBottomSheet(
         val currentTitle by rememberUpdatedState(title)
         val currentShowDragHandle by rememberUpdatedState(showDragHandle)
         val currentContent by rememberUpdatedState(content)
-        val currentBackdrop by rememberUpdatedState(rootBackdrop)
         val currentSkipAnim by rememberUpdatedState(skipSheetAnim)
         val currentApplyNavBarsPadding by rememberUpdatedState(applyNavigationBarsPadding)
 
@@ -277,8 +276,7 @@ fun LiquidGlassBottomSheet(
                             .imePadding()
                             .navLiquidGlass(
                                 shape = topSheetShape,
-                                backdrop = currentBackdrop,
-                                isMenu = true,
+                                isMenu = false,
                                 area = LiquidGlassArea.MENUS_AND_DIALOGS,
                                 isSheet = true
                             )

@@ -105,7 +105,6 @@ import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -293,8 +292,7 @@ internal fun PaymentsTabHeroCard(
     totalPaidOut: Double,
     paymentCount: Int,
     modeTotals: Map<String, Double>,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     blueSlate: Color,
     hazeState: HazeState? = null
@@ -306,8 +304,7 @@ internal fun PaymentsTabHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 28.dp,
+                                cornerRadius = 28.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 tintAccent = blueSlate.copy(alpha = 0.72f)
@@ -341,8 +338,7 @@ internal fun PaymentsTabHeroCard(
                 },
                 hazeState = effectiveHaze,
                 accentColor = blueSlate,
-                backdrop = backdrop,
-                barHeight = 38.dp,
+                                barHeight = 38.dp,
                 fontSize = 11.5.sp,
                 softWrap = false,
                 modifier = Modifier
@@ -472,8 +468,7 @@ internal fun PaymentsTabHeroCard(
 internal fun PaymentLogCard(
     transaction: PayFlowTransaction,
     payeeName: String,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     blueSlate: Color,
     onClick: () -> Unit
@@ -488,8 +483,7 @@ internal fun PaymentLogCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 20.dp,
+                                cornerRadius = 20.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevateSpecular = false
@@ -610,8 +604,7 @@ internal fun PaymentLogCard(
 @Composable
 internal fun PaymentPersonThreadCard(
     thread: PayFlowPaymentThreadSummary,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     blueSlate: Color,
     onClick: () -> Unit,
@@ -634,8 +627,7 @@ internal fun PaymentPersonThreadCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 22.dp,
+                                cornerRadius = 22.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevateSpecular = false
@@ -809,8 +801,7 @@ internal fun UdhaarTabHeroCard(
     totalWapasMila: Double,
     pendingCount: Int,
     settledCount: Int,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     amber: Color,
@@ -836,8 +827,7 @@ internal fun UdhaarTabHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 28.dp,
+                                cornerRadius = 28.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 tintAccent = if (isAllSettled) Color.Transparent else amber
@@ -871,8 +861,7 @@ internal fun UdhaarTabHeroCard(
                     },
                     hazeState = effectiveHaze,
                     accentColor = accentColor,
-                    backdrop = backdrop,
-                    barHeight = 38.dp,
+                                        barHeight = 38.dp,
                     fontSize = 11.5.sp,
                     softWrap = false,
                     modifier = Modifier
@@ -1038,8 +1027,7 @@ internal fun UdhaarTabHeroCard(
 @Composable
 internal fun UdhaarPartyCard(
     summary: PayFlowPartySummary,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
     amber: Color,
@@ -1065,8 +1053,7 @@ internal fun UdhaarPartyCard(
         modifier = Modifier
             .fillMaxWidth()
             .payFlowWalletCardSurface(
-                backdrop = backdrop,
-                cornerRadius = 22.dp,
+                                cornerRadius = 22.dp,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevateSpecular = false

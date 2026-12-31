@@ -22,16 +22,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import kotlin.math.roundToInt
 
 /** How much taller than the bar the pill stands while it is lifted. */
@@ -100,9 +97,6 @@ internal fun FlatSelectionPill(
 internal fun GlassSelectionPill(
     motion: GlassPillMotion,
     fillColor: Color,
-    page: Backdrop,
-    barGlass: LayerBackdrop,
-    tabRow: LayerBackdrop,
     modifier: Modifier,
 ) {
     val config = LocalLiquidGlassConfig.current
@@ -113,13 +107,7 @@ internal fun GlassSelectionPill(
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
     val isLiftedLens = liftAmount > 0.05f
-
-    val backdrop = remember(page, barGlass, tabRow, tintColor, motion) {
-        SelectionPillBackdrop(page, barGlass, tabRow) {
-            val l = motion.lift.coerceIn(0f, 1f)
-            tintColor.copy(alpha = tintColor.alpha * (1f - l))
-        }
-    }
+    val restingTint = tintColor.copy(alpha = (tintColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
 
     Box(
         modifier
@@ -127,85 +115,20 @@ internal fun GlassSelectionPill(
                 scaleX = motion.squashScaleX
                 scaleY = motion.squashScaleY
             }
-            .opticalGlassElasticPull(enabled = isLiquid)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { shape },
-                effects = {
-                    if (isLiftedLens && isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val activeLift = motion.lift.coerceIn(0f, 1f)
-                        applyOpticalFoldHeldLensEffect(
+            .then(
+                if (isLiftedLens && isLiquid) {
+                    Modifier
+                        .shadow(
+                            elevation = (6f * liftAmount).dp,
                             shape = shape,
-                            heldLens = activeLift,
-                            magnification = 0.11f,
-                            aberration = if (config.chromaticAberration) 0.07f else 0f,
-                            specular = 0.26f,
-                            highlightColor = config.highlightColor,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f)),
+                            spotColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f))
                         )
-                    }
-                },
-                highlight = null,
-                shadow = if (isLiftedLens && isLiquid) {
-                    {
-                        val activeLift = motion.lift.coerceIn(0f, 1f)
-                        HIG_TAB_CHIP_SHADOW.copy(alpha = (0.10f * activeLift).coerceIn(0f, 0.10f))
-                    }
+                        .glassEffect(WexpaGlass.Clear, shape)
                 } else {
-                    null
-                },
-                onDrawSurface = if (isLiftedLens && isLiquid) {
-                    {
-                        val activeLift = motion.lift.coerceIn(0f, 1f)
-                        drawGlassRimStroke(
-                            shape = shape,
-                            style = GlassRimStyle.LitOver,
-                            width = 1.25.dp,
-                            alpha = (0.37f * activeLift).coerceIn(0f, 0.37f),
-                            isLightSurface = isLightMode,
-                        )
-                    }
-                } else {
-                    null
-                },
+                    Modifier.background(color = restingTint, shape = shape)
+                }
             ),
     )
-}
-
-private val HIG_TAB_CHIP_SHADOW = Shadow(
-    radius = 6.dp,
-    offset = DpOffset(0.dp, 5.dp),
-    color = Color.Black.copy(alpha = 0.10f),
-)
-
-/**
- * What the pill refracts, bottom to top: the page, the bar's glass, the
- * selection fill, and the tab row.
- */
-private class SelectionPillBackdrop(
-    private val page: Backdrop,
-    private val bar: Backdrop,
-    private val tabs: Backdrop,
-    private val fill: () -> Color,
-) : Backdrop {
-
-    override val isCoordinatesDependent: Boolean = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
-        with(page) { drawBackdrop(density, coordinates, layerBlock) }
-        with(bar) { drawBackdrop(density, coordinates, layerBlock) }
-        val color = fill()
-        if (color.alpha > 0f) {
-            // Past every edge: the recorded area includes the lens's padding.
-            drawRect(
-                color = color,
-                topLeft = Offset(-size.width, -size.height),
-                size = Size(size.width * 3, size.height * 3),
-            )
-        }
-        with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
-    }
 }

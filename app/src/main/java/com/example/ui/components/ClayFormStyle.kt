@@ -188,7 +188,6 @@ fun ClaySectionCard(
     accentColor: Color = Color.Unspecified,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     hazeState: dev.chrisbanes.haze.HazeState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -212,7 +211,7 @@ fun ClaySectionCard(
         val outerSpec = LocalFieldGlassSpec.current
         CompositionLocalProvider(
             LocalFieldGlassSpec provides FieldGlassSpec(
-                backdrop, hazeState, isDark,
+                hazeState, isDark,
                 flat = true,
                 accent = if (accentColor != Color.Unspecified) accentColor else (outerSpec?.accent ?: Color.Unspecified),
                 isAmoled = outerSpec?.isAmoled ?: false
@@ -234,12 +233,12 @@ fun Modifier.flatSheetBackground(isDark: Boolean, isAmoled: Boolean): Modifier =
 
 /** One continuous "sheet" background for the whole scrolling form, instead of separate floating cards. */
 @Composable
-fun Modifier.claySheetBackground(accentColor: Color, isDark: Boolean, isAmoled: Boolean, backdrop: com.example.ui.components.backdrop.Backdrop? = null): Modifier {
+fun Modifier.claySheetBackground(accentColor: Color, isDark: Boolean, isAmoled: Boolean): Modifier {
     if (isAmoled) {
         return this.background(color = Color.Black, shape = CLAY_SHEET_SHAPE)
     }
-    if (backdrop != null && isGlassSupported()) {
-        return this.liquidGlassNav(shape = CLAY_SHEET_SHAPE, backdrop = backdrop)
+    if (isGlassSupported()) {
+        return this.liquidGlassNav(shape = CLAY_SHEET_SHAPE)
     }
     val sheetColor = if (isDark) {
         // Dark shade of the selected accent color itself

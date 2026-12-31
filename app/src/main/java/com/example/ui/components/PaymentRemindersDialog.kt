@@ -147,9 +147,6 @@ import com.example.util.SerialNumberUtils
 import com.example.util.WhatsAppHelper
 import com.example.util.rememberScrollHapticFeedback
 import com.example.widget.PendingPaymentsWidgetUpdater
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.text.NumberFormat
@@ -709,14 +706,6 @@ fun PaymentRemindersDialog(
     val wpActive = isWallpaperActiveFor(WallpaperScreen.REMINDERS, isDark = isDark, isAmoled = isAmoled)
     val pageBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val paintBgColor = if (wpActive) Color.Transparent else pageBgColor
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
-        {
-            drawRect(paintBgColor)
-            drawContent()
-        }
-    }
-    val cardsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val hazeState = remember { HazeState() }
     val isHeaderScrolled by remember {
         derivedStateOf { listState.canScrollBackward }
@@ -744,14 +733,11 @@ fun PaymentRemindersDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Non-cyclic background layer for in-page cards (captures wallpaper or solid bg)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .layerBackdrop(cardsBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -828,8 +814,7 @@ fun PaymentRemindersDialog(
                                 partialCount = totalPartialCount,
                                 activeUrgency = urgencyFilter,
                                 isCollapsed = isSummaryCollapsed,
-                                backdrop = cardsBackdrop,
-                                isDark = isDark,
+                                                                isDark = isDark,
                                 isAmoled = isAmoled,
                                 onToggleCollapse = {
                                     haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
@@ -1031,8 +1016,7 @@ fun PaymentRemindersDialog(
                             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                 PayFlowUdhaarReminderCard(
                                     item = cp,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     onCall = { makePhoneCall(cp.party.phone) },
                                     onWhatsApp = {
@@ -1092,8 +1076,7 @@ fun PaymentRemindersDialog(
                                 PendingPaymentRow(
                                     item = item,
                                     numberFormat = numberFormat,
-                                    backdrop = cardsBackdrop,
-                                    isDark = isDark,
+                                                                        isDark = isDark,
                                     isAmoled = isAmoled,
                                     accentColor = paymentAccent,
                                     isSnoozed = isItemSnoozed,
@@ -1153,8 +1136,7 @@ fun PaymentRemindersDialog(
                     onDismiss()
                 },
                 hazeState = hazeState,
-                backdrop = headerBackdrop,
-                isDark = isDark,
+                                isDark = isDark,
                 isAmoled = isAmoled,
                 backButtonTestTag = "payment_reminders_back_button",
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -1213,8 +1195,7 @@ fun PaymentRemindersDialog(
                         .then(
                             when {
                                 isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                    backdrop = headerBackdrop,
-                                    shape = pillShape,
+                                                                        shape = pillShape,
                                     blurRadius = 20.dp,
                                     darkAlpha = 0.65f,
                                     lightAlpha = 0.74f
@@ -1222,8 +1203,7 @@ fun PaymentRemindersDialog(
                                 navGlassEnabled && isGlassSupported() -> Modifier
                                     .liquidGlassNav(
                                         shape = pillShape,
-                                        backdrop = headerBackdrop,
-                                        area = LiquidGlassArea.NAV_AND_HEADER
+                                                                                area = LiquidGlassArea.NAV_AND_HEADER
                                     )
                                     .glassEdge(pillShape)
                                 else -> Modifier
@@ -1470,8 +1450,7 @@ private fun RecoveryHeroCard(
     partialCount: Int,
     activeUrgency: UrgencyFilter,
     isCollapsed: Boolean,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onToggleCollapse: () -> Unit,
     onSelectUrgency: (UrgencyFilter) -> Unit,
@@ -1490,8 +1469,7 @@ private fun RecoveryHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = DueDangerColor.copy(alpha = if (isDark) 0.28f else 0.18f),
@@ -1927,8 +1905,7 @@ fun PendingPaymentRow(
     onPrintReceipt: () -> Unit = {},
     onSendWhatsApp: () -> Unit,
     onCall: () -> Unit,
-    backdrop: Backdrop? = null,
-    isAmoled: Boolean = isAppInAmoledMode(),
+        isAmoled: Boolean = isAppInAmoledMode(),
     onOpenDetails: () -> Unit = onOpenReceipt,
     onQuickPay: () -> Unit = {},
     isSnoozed: Boolean = false,
@@ -1964,8 +1941,7 @@ fun PendingPaymentRow(
         modifier = Modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = statusBarColor.copy(alpha = if (isDark) 0.28f else 0.18f),
@@ -2707,8 +2683,7 @@ private fun QuickReceiveDueDialog(
 @Composable
 private fun PayFlowUdhaarReminderCard(
     item: PayFlowComputedParty,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onCall: () -> Unit,
     onWhatsApp: () -> Unit,
@@ -2722,8 +2697,7 @@ private fun PayFlowUdhaarReminderCard(
         modifier = Modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = accent.copy(alpha = if (isDark) 0.30f else 0.22f),

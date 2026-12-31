@@ -116,7 +116,6 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.boostTextWeight
 import com.example.util.WhatsAppHelper
-import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -146,7 +145,6 @@ data class DossierDetailRowItem(
  */
 @Composable
 fun Modifier.walletPassHeroSurface(
-    backdrop: Backdrop?,
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
@@ -157,7 +155,6 @@ fun Modifier.walletPassHeroSurface(
     val isRecordsGlass = !isMaterialLook &&
         LiquidGlassPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
-        backdrop != null &&
         isGlassSupported()
 
     val specularRim = remember(isDarkOrAmoled, accentColor) {
@@ -181,14 +178,13 @@ fun Modifier.walletPassHeroSurface(
 
     return when {
         isMaterialLook -> this
-            .material3SoftBlurCard(backdrop = backdrop, shape = shape)
+            .material3SoftBlurCard(shape = shape)
             .background(subtleWash, shape)
             .border(1.dp, specularRim, shape)
 
-        isRecordsGlass && backdrop != null -> this
+        isRecordsGlass -> this
             .liquidGlassNav(
                 shape = shape,
-                backdrop = backdrop,
                 area = LiquidGlassArea.RECORDS_AND_CARDS
             )
             .background(subtleWash, shape)
@@ -279,8 +275,7 @@ fun WalletBookingHeroPassCard(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop?,
-    context: Context,
+        context: Context,
     onWhatsAppClick: () -> Unit,
     onReceiptClick: () -> Unit,
     onQuickPayClick: () -> Unit,
@@ -331,8 +326,7 @@ fun WalletBookingHeroPassCard(
         modifier = modifier
             .fillMaxWidth()
             .walletPassHeroSurface(
-                backdrop = backdrop,
-                accentColor = if (isCancelled) rose else accentColor,
+                                accentColor = if (isCancelled) rose else accentColor,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 shape = heroShape
@@ -805,8 +799,7 @@ fun DossierJourneyStepperCard(
     completedDeliveredLabel: String = "Received",
     accentColor: Color,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    showTogglePill: Boolean = true,
+        showTogglePill: Boolean = true,
     cancelledDate: String = "",
     onToggleDelivered: () -> Unit,
     modifier: Modifier = Modifier
@@ -825,7 +818,7 @@ fun DossierJourneyStepperCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = cardShape)
+            .bookingDetailLiquidGlass(shape = cardShape)
             .testTag("dossier_journey_stepper_card")
     ) {
         Column(
@@ -1055,8 +1048,7 @@ fun DossierGroupedDetailCard(
     rows: List<DossierDetailRowItem>,
     accentColor: Color,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier,
+        modifier: Modifier = Modifier,
     extraContent: (@Composable () -> Unit)? = null
 ) {
     val visibleRows = rows.filter { it.value.isNotBlank() }
@@ -1072,7 +1064,7 @@ fun DossierGroupedDetailCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = cardShape)
+            .bookingDetailLiquidGlass(shape = cardShape)
     ) {
         Column(
             modifier = Modifier
@@ -1173,8 +1165,7 @@ fun DossierPaymentTimelineCard(
     isCancelled: Boolean,
     accentColor: Color,
     isDarkOrAmoled: Boolean,
-    backdrop: Backdrop?,
-    onAddPaymentClick: () -> Unit,
+        onAddPaymentClick: () -> Unit,
     onDeleteInstallment: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1193,7 +1184,7 @@ fun DossierPaymentTimelineCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .bookingDetailLiquidGlass(backdrop = backdrop, shape = cardShape)
+            .bookingDetailLiquidGlass(shape = cardShape)
             .testTag("dossier_payment_timeline_card")
     ) {
         Column(
@@ -2046,7 +2037,6 @@ fun DossierFloatingBottomDock(
     isDark: Boolean,
     isAmoled: Boolean,
     hazeState: HazeState?,
-    backdrop: Backdrop?,
     onPrimaryClick: () -> Unit,
     onEditClick: () -> Unit,
     onReceiptPdfClick: () -> Unit,
@@ -2107,16 +2097,14 @@ fun DossierFloatingBottomDock(
                     .then(
                         when {
                             isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                backdrop = backdrop,
                                 shape = dockPillShape,
                                 blurRadius = 22.dp,
                                 darkAlpha = 0.72f,
                                 lightAlpha = 0.80f
                             )
-                            useGlass && backdrop != null -> Modifier
+                            useGlass -> Modifier
                                 .liquidGlassNav(
                                     shape = dockPillShape,
-                                    backdrop = backdrop,
                                     area = LiquidGlassArea.NAV_AND_HEADER
                                 )
                                 .glassEdge(dockPillShape, LiquidGlassArea.NAV_AND_HEADER)

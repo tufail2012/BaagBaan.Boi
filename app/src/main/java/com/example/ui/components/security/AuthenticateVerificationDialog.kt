@@ -146,7 +146,6 @@ fun AuthenticateVerificationDialog(
                                         .size(76.dp)
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = null,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = accentColor.copy(alpha = 0.12f),
@@ -179,7 +178,6 @@ fun AuthenticateVerificationDialog(
                                         .minimumInteractiveComponentSize()
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = null,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = accentColor.copy(alpha = 0.12f),
@@ -216,8 +214,7 @@ fun AuthenticateVerificationDialog(
                                         }
                                     }
                                 },
-                                errorMessage = errorMessage,
-                                backdrop = null
+                                errorMessage = errorMessage
                             )
                         }
 
@@ -235,8 +232,7 @@ fun AuthenticateVerificationDialog(
                                     }
                                 },
                                 isError = isPatternError,
-                                errorMessage = errorMessage,
-                                backdrop = null
+                                errorMessage = errorMessage
                             )
                         }
 
@@ -254,8 +250,7 @@ fun AuthenticateVerificationDialog(
                                         errorMessage = "Incorrect password"
                                     }
                                 },
-                                errorMessage = errorMessage,
-                                backdrop = null
+                                errorMessage = errorMessage
                             )
                         }
                     }

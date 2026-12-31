@@ -49,7 +49,6 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.Backdrop
 import java.util.Locale
 import kotlin.math.abs
 
@@ -234,8 +233,7 @@ internal fun SpotlightContactResultCard(
     contact: FarmerContact,
     searchQuery: String,
     accentColor: Color,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onCall: () -> Unit,
     onWhatsApp: () -> Unit,
@@ -250,7 +248,7 @@ internal fun SpotlightContactResultCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .spotlightCardSurface(backdrop = backdrop, shape = cardShape, isDark = isDark, isAmoled = isAmoled)
+            .spotlightCardSurface(shape = cardShape, isDark = isDark, isAmoled = isAmoled)
             .clickable {
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onClick()
@@ -317,8 +315,7 @@ internal fun SpotlightPayFlowResultCard(
     item: PayFlowComputedParty,
     searchQuery: String,
     accentColor: Color,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onCall: () -> Unit,
     onWhatsApp: () -> Unit,
@@ -341,7 +338,7 @@ internal fun SpotlightPayFlowResultCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .spotlightCardSurface(backdrop = backdrop, shape = cardShape, isDark = isDark, isAmoled = isAmoled)
+            .spotlightCardSurface(shape = cardShape, isDark = isDark, isAmoled = isAmoled)
             .clickable {
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onClick()
@@ -420,8 +417,7 @@ internal fun SpotlightInventoryResultCard(
     item: InventoryItem,
     searchQuery: String,
     accentColor: Color,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onClick: () -> Unit
 ) {
@@ -442,7 +438,7 @@ internal fun SpotlightInventoryResultCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .spotlightCardSurface(backdrop = backdrop, shape = cardShape, isDark = isDark, isAmoled = isAmoled)
+            .spotlightCardSurface(shape = cardShape, isDark = isDark, isAmoled = isAmoled)
             .clickable {
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onClick()
@@ -515,8 +511,7 @@ internal fun SpotlightWorkerResultCard(
     worker: Worker,
     searchQuery: String,
     accentColor: Color,
-    backdrop: Backdrop?,
-    isDark: Boolean,
+        isDark: Boolean,
     isAmoled: Boolean,
     onCall: () -> Unit,
     onClick: () -> Unit
@@ -532,7 +527,7 @@ internal fun SpotlightWorkerResultCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .spotlightCardSurface(backdrop = backdrop, shape = cardShape, isDark = isDark, isAmoled = isAmoled)
+            .spotlightCardSurface(shape = cardShape, isDark = isDark, isAmoled = isAmoled)
             .clickable {
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onClick()

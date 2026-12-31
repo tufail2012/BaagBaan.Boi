@@ -96,11 +96,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.haptics.Haptic
@@ -185,21 +182,6 @@ fun LiquidGlassSettingsScreen(
 
     val liveConfig = LiquidGlassSettings.resolveConfig(isDark)
 
-    // Backdrop for the inline Blur strength GlassSlider on the page
-    val pagePaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(paintBg) {
-            {
-                drawRect(paintBg)
-                drawContent()
-            }
-        }
-    val pageBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
-    val pageKyantBackdrop = pageBackdrop
-
-    // Dedicated scroll backdrop & haze state for the floating compact header so it never
-    // shares or cycles with pageBackdrop used by the inline GlassSlider.
-    val headerBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
-    val headerKyantBackdrop = headerBackdrop
     val headerHazeState = remember { HazeState() }
     val scrollState = rememberScrollState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
@@ -213,21 +195,17 @@ fun LiquidGlassSettingsScreen(
             .testTag(if (showAdvancedPage) "liquid_glass_advanced_screen" else "liquid_glass_main_screen"),
         contentAlignment = Alignment.TopCenter,
     ) {
-        // Scrollable page body captured by headerHazeState + headerBackdrop for the floating top bar
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(paintBg)
-                .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop),
+                .hazeSource(state = headerHazeState),
             contentAlignment = Alignment.TopCenter,
         ) {
-            // Non-cyclic background layer for the inline Blur strength GlassSlider.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(paintBg)
-                    .layerBackdrop(pageBackdrop),
+                    .background(paintBg),
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -239,8 +217,7 @@ fun LiquidGlassSettingsScreen(
                 }
             }
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
-                LocalSettingsGlassBackdrop provides pageBackdrop
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE
             ) {
             DisablePlatformOverscroll {
             Column(
@@ -341,7 +318,6 @@ fun LiquidGlassSettingsScreen(
                                         },
                                         description = "Glass Text Magnifier",
                                         activeColor = accentColor,
-                                        backdrop = pageKyantBackdrop,
                                         modifier = Modifier.testTag("toggle_glass_text_magnifier"),
                                     )
                                 } else {
@@ -381,7 +357,6 @@ fun LiquidGlassSettingsScreen(
                                         },
                                         description = "Dark Glass Edges",
                                         activeColor = accentColor,
-                                        backdrop = pageKyantBackdrop,
                                         modifier = Modifier.testTag("toggle_ios27_dark_edges"),
                                     )
                                 } else {
@@ -429,7 +404,6 @@ fun LiquidGlassSettingsScreen(
                     valueRange = 0f..100f,
                     activeColor = accentColor,
                     inactiveColor = separatorColor,
-                    backdrop = pageKyantBackdrop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("liquid_glass_blur_strength_slider"),
@@ -566,7 +540,6 @@ fun LiquidGlassSettingsScreen(
                                         onCheckedChange = onChange,
                                         description = description,
                                         activeColor = accentColor,
-                                        backdrop = pageKyantBackdrop,
                                         modifier = Modifier.testTag(tag),
                                     )
                                 } else {
@@ -1132,7 +1105,6 @@ fun LiquidGlassSettingsScreen(
                 }
             },
             hazeState = headerHazeState,
-            backdrop = headerKyantBackdrop,
             isDark = isDark,
             isAmoled = isDark,
             backButtonTestTag = "liquid_glass_back_button",
@@ -1583,7 +1555,6 @@ private fun IosSwitch(
         onCheckedChange = onCheckedChange,
         activeColor = Color(0xFF34C759),
         inactiveColor = if (isDark) Color(0xFF39393D) else Color(0xFFE9E9EA),
-        backdrop = null,
     )
 }
 
@@ -1592,7 +1563,7 @@ private fun IosSwitch(
  * Rounded 28dp, card fill colour, 24dp padding.
  * Title (titleLarge), 8dp spacer, subtitle (bodyMedium secondary), 20dp spacer,
  * current value (headlineMedium semibold, centred), 12dp spacer,
- * GlassSlider (backdrop = null), 16dp spacer.
+ * GlassSlider, 16dp spacer.
  * Bottom row: "Reset" on the left, "Cancel" and "Done" on the right in accent.
  */
 @Composable
@@ -1673,7 +1644,6 @@ private fun GlassValueDialog(
                 valueRange = valueRange,
                 activeColor = accentColor,
                 inactiveColor = separatorColor,
-                backdrop = null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("glass_value_dialog_slider"),

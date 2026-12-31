@@ -89,9 +89,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.AppThemeMode
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -205,7 +202,6 @@ fun AppSetupOnboardingScreen(
         isGlassSupported() &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
 
-    val onboardingBackdrop = rememberLayerBackdrop()
     val fallbackBrush = remember(accentColor, isDark, isAmoled) {
         getAppDimBackgroundBrush(accentColor = accentColor, isDark = isDark, isAmoled = isAmoled)
     }
@@ -329,7 +325,6 @@ fun AppSetupOnboardingScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(onboardingBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -443,8 +438,7 @@ fun AppSetupOnboardingScreen(
                         isDark = isDark,
                         isAmoled = isAmoled,
                         accentColor = accentColor,
-                        backdrop = onboardingBackdrop,
-                        borderBrush = borderBrush,
+                                                borderBrush = borderBrush,
                         cardShape = cardShape,
                         onSelectVisualStyle = { mode ->
                             haptics.play(Haptic.Select)
@@ -482,8 +476,7 @@ fun AppSetupOnboardingScreen(
                         isDark = isDark,
                         isAmoled = isAmoled,
                         accentColor = accentColor,
-                        backdrop = onboardingBackdrop,
-                        borderBrush = borderBrush,
+                                                borderBrush = borderBrush,
                         cardShape = cardShape,
                         onToggleMasterHaptics = { enabled ->
                             DisplayPreferences.setHapticsEnabled(context, enabled)
@@ -514,8 +507,7 @@ fun AppSetupOnboardingScreen(
                         isDark = isDark,
                         isAmoled = isAmoled,
                         accentColor = accentColor,
-                        backdrop = onboardingBackdrop,
-                        borderBrush = borderBrush,
+                                                borderBrush = borderBrush,
                         cardShape = cardShape,
                         onRequestPermission = ::requestPermission
                     )
@@ -689,8 +681,7 @@ private fun OnboardingGlassCard(
     isMaterialLook: Boolean,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: Backdrop,
-    borderBrush: Brush,
+        borderBrush: Brush,
     shape: CornerBasedShape,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
@@ -709,8 +700,7 @@ private fun OnboardingGlassCard(
                 when {
                     useRealGlass -> Modifier
                         .recordsLiquidGlass(
-                            backdrop = backdrop,
-                            shape = shape,
+                                                        shape = shape,
                             area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                         )
                         .background(
@@ -725,8 +715,7 @@ private fun OnboardingGlassCard(
                         .border(if (isSelected) 1.5.dp else 0.85.dp, activeBorder, shape)
                     isMaterialLook -> Modifier
                         .material3SoftBlurSurface(
-                            backdrop = backdrop,
-                            shape = shape,
+                                                        shape = shape,
                             blurRadius = 20.dp,
                             darkAlpha = if (isAmoled) 0.82f else 0.72f,
                             lightAlpha = 0.86f
@@ -768,8 +757,7 @@ private fun StepLookAndThemePage(
     isDark: Boolean,
     isAmoled: Boolean,
     accentColor: Color,
-    backdrop: Backdrop,
-    borderBrush: Brush,
+        borderBrush: Brush,
     cardShape: CornerBasedShape,
     onSelectVisualStyle: (Int) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
@@ -844,8 +832,7 @@ private fun StepLookAndThemePage(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                backdrop = backdrop,
-                borderBrush = borderBrush,
+                                borderBrush = borderBrush,
                 shape = cardShape,
                 testTag = "onboarding_style_liquid_glass",
                 onClick = { onSelectVisualStyle(0) }
@@ -862,8 +849,7 @@ private fun StepLookAndThemePage(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                backdrop = backdrop,
-                borderBrush = borderBrush,
+                                borderBrush = borderBrush,
                 shape = cardShape,
                 testTag = "onboarding_style_material_blur",
                 onClick = { onSelectVisualStyle(1) }
@@ -880,8 +866,7 @@ private fun StepLookAndThemePage(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                backdrop = backdrop,
-                borderBrush = borderBrush,
+                                borderBrush = borderBrush,
                 shape = cardShape,
                 testTag = "onboarding_style_pure_flat",
                 onClick = { onSelectVisualStyle(2) }
@@ -894,8 +879,7 @@ private fun StepLookAndThemePage(
             isMaterialLook = isMaterialLook,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            borderBrush = borderBrush,
+                        borderBrush = borderBrush,
             shape = cardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -979,8 +963,7 @@ private fun StepLookAndThemePage(
             isMaterialLook = isMaterialLook,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            borderBrush = borderBrush,
+                        borderBrush = borderBrush,
             shape = cardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1073,8 +1056,7 @@ private fun VisualStyleChoiceCard(
     isDark: Boolean,
     isAmoled: Boolean,
     accentColor: Color,
-    backdrop: Backdrop,
-    borderBrush: Brush,
+        borderBrush: Brush,
     shape: CornerBasedShape,
     testTag: String,
     onClick: () -> Unit
@@ -1084,8 +1066,7 @@ private fun VisualStyleChoiceCard(
         isMaterialLook = isMaterialLook,
         isDark = isDark,
         isAmoled = isAmoled,
-        backdrop = backdrop,
-        borderBrush = borderBrush,
+                borderBrush = borderBrush,
         shape = shape,
         isSelected = selected,
         accentColor = accentColor,
@@ -1191,8 +1172,7 @@ private fun StepHapticsAndSoundPage(
     isDark: Boolean,
     isAmoled: Boolean,
     accentColor: Color,
-    backdrop: Backdrop,
-    borderBrush: Brush,
+        borderBrush: Brush,
     cardShape: CornerBasedShape,
     onToggleMasterHaptics: (Boolean) -> Unit,
     onSelectHapticStyle: (HapticStyle) -> Unit,
@@ -1248,8 +1228,7 @@ private fun StepHapticsAndSoundPage(
             isMaterialLook = isMaterialLook,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            borderBrush = borderBrush,
+                        borderBrush = borderBrush,
             shape = cardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1309,8 +1288,7 @@ private fun StepHapticsAndSoundPage(
             isMaterialLook = isMaterialLook,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            borderBrush = borderBrush,
+                        borderBrush = borderBrush,
             shape = cardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1383,8 +1361,7 @@ private fun StepHapticsAndSoundPage(
             isMaterialLook = isMaterialLook,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            borderBrush = borderBrush,
+                        borderBrush = borderBrush,
             shape = cardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1473,8 +1450,7 @@ private fun StepPermissionsPage(
     isDark: Boolean,
     isAmoled: Boolean,
     accentColor: Color,
-    backdrop: Backdrop,
-    borderBrush: Brush,
+        borderBrush: Brush,
     cardShape: CornerBasedShape,
     onRequestPermission: (OnboardingPermKind) -> Unit
 ) {
@@ -1508,8 +1484,7 @@ private fun StepPermissionsPage(
                 isMaterialLook = isMaterialLook,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                backdrop = backdrop,
-                borderBrush = borderBrush,
+                                borderBrush = borderBrush,
                 shape = cardShape,
                 modifier = Modifier
                     .fillMaxWidth()

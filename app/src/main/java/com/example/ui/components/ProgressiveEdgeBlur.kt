@@ -25,9 +25,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -55,7 +52,6 @@ fun ProgressiveScrollEdgeScrim(
     edge: EdgePlacement,
     height: Dp,
     visibleFraction: Float,
-    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     if (!LiquidGlassPreference.enabled ||
@@ -95,78 +91,15 @@ fun ProgressiveScrollEdgeScrim(
         Brush.verticalGradient(colorStops = stops)
     }
 
-    val isTop = edge == EdgePlacement.TOP
-    val bandAlignment = if (isTop) Alignment.TopCenter else Alignment.BottomCenter
-    val canUseBackdropBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdrop != null
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .graphicsLayer { alpha = animatedFraction }
     ) {
-        if (canUseBackdropBlur) {
-            val density = LocalDensity.current
-            val captureScale = 0.5f
-            val bands = remember(density, captureScale) {
-                listOf(
-                    Triple(1.00f, with(density) { 4.dp.toPx() } * captureScale, 0.72f),
-                    Triple(0.72f, with(density) { 9.dp.toPx() } * captureScale, 0.86f),
-                    Triple(0.44f, with(density) { 14.dp.toPx() } * captureScale, 1.00f)
-                )
-            }
-
-            bands.forEach { (heightFraction, blurPx, maxAlpha) ->
-                val bandMaskBrush = remember(isTop, maxAlpha) {
-                    val stops = if (isTop) {
-                        arrayOf(
-                            0.00f to Color.White.copy(alpha = maxAlpha),
-                            0.45f to Color.White.copy(alpha = maxAlpha * 0.76f),
-                            0.78f to Color.White.copy(alpha = maxAlpha * 0.28f),
-                            1.00f to Color.Transparent
-                        )
-                    } else {
-                        arrayOf(
-                            0.00f to Color.Transparent,
-                            0.22f to Color.White.copy(alpha = maxAlpha * 0.28f),
-                            0.55f to Color.White.copy(alpha = maxAlpha * 0.76f),
-                            1.00f to Color.White.copy(alpha = maxAlpha)
-                        )
-                    }
-                    Brush.verticalGradient(colorStops = stops)
-                }
-
-                Box(
-                    modifier = Modifier
-                        .align(bandAlignment)
-                        .fillMaxWidth()
-                        .height(height * heightFraction)
-                        .graphicsLayer {
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(brush = bandMaskBrush, blendMode = BlendMode.DstIn)
-                        }
-                        .drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { RectangleShape },
-                            highlight = null,
-                            shadow = null,
-                            innerShadow = null,
-                            backdropScale = captureScale,
-                            effects = {
-                                blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
-                            }
-                        )
-                )
-            }
-        }
-
         // Smooth cubic luminance veil blended seamlessly to transparent on all API levels
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val fallbackBoost = if (canUseBackdropBlur) 1.0f else 1.25f
-            drawRect(brush = veilBrush, alpha = fallbackBoost.coerceAtMost(1.0f))
+            drawRect(brush = veilBrush)
         }
     }
 }

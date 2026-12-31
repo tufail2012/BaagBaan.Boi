@@ -130,7 +130,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.example.ui.components.backdrop.Backdrop
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -1547,7 +1546,6 @@ fun PaymentStatusSelector(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     testTagPrefix: String = "payment_status",
-    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     hazeState: HazeState? = null
 ) {
     val paymentStatusOptions = listOf("Pending", "Advance Paid", "Fully Paid")
@@ -1643,8 +1641,8 @@ fun PaymentStatusSelector(
                     )
             } else {
                 val base = Modifier.clip(buttonShape)
-                if (backdrop != null && isGlassSupported()) {
-                    base.liquidGlassNav(shape = buttonShape, backdrop = backdrop)
+                if (isGlassSupported()) {
+                    base.liquidGlassNav(shape = buttonShape)
                 } else if (hazeState != null) {
                     val fallbackTint = if (isDark) Color(0xFF1E2026) else Color(0xFFFFFFFF)
                     base.hazeEffect(
@@ -1967,7 +1965,6 @@ fun FrostedCircleActionButton(
 @Composable
 fun Modifier.fieldLiquidGlass(
     shape: CornerBasedShape = appInputShape(),
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean,
     accentColor: Color,
@@ -2029,47 +2026,23 @@ fun Modifier.fieldLiquidGlass(
         .then(
             when {
                 isLiquidGlassMode && isFocused -> {
-                    Modifier
-                        .liquidGlassNav(shape = shape, backdrop = backdrop)
-                        .then(
-                            if (backdrop == null) {
-                                if (hazeState != null) {
-                                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin(fieldTint))
-                                } else {
-                                    Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
-                                }
-                            } else {
-                                Modifier
-                            }
-                        )
+                    Modifier.liquidGlassNav(shape = shape)
                 }
                 isLiquidGlassMode && !isFocused -> {
-                    if (backdrop != null) {
-                        Modifier.material3SoftBlurSurface(
-                            backdrop = backdrop,
-                            shape = shape,
-                            blurRadius = 18.dp,
-                            darkAlpha = 0.62f,
-                            lightAlpha = 0.74f
-                        )
-                    } else if (hazeState != null) {
-                        Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin(fieldTint))
-                    } else {
-                        Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
-                    }
+                    Modifier.material3SoftBlurSurface(
+                        shape = shape,
+                        blurRadius = 18.dp,
+                        darkAlpha = 0.62f,
+                        lightAlpha = 0.74f
+                    )
                 }
                 isMaterialBlurMode -> {
-                    if (backdrop != null) {
-                        Modifier.material3SoftBlurSurface(
-                            backdrop = backdrop,
-                            shape = shape,
-                            blurRadius = 18.dp,
-                            darkAlpha = 0.62f,
-                            lightAlpha = 0.74f
-                        )
-                    } else {
-                        Modifier.background(modernInputInnerFill(isDark = isDark, isAmoled = isAmoled), shape)
-                    }
+                    Modifier.material3SoftBlurSurface(
+                        shape = shape,
+                        blurRadius = 18.dp,
+                        darkAlpha = 0.62f,
+                        lightAlpha = 0.74f
+                    )
                 }
                 else -> {
                     Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
@@ -2109,7 +2082,6 @@ fun Modifier.fieldLiquidGlass(
 internal const val FIELD_GLASS_ENABLED = true   // kill switch: set false to disable all per-field glass
 
 data class FieldGlassSpec(
-    val backdrop: Backdrop?,
     val hazeState: HazeState?,
     val isDark: Boolean,
     val flat: Boolean = false,
@@ -2165,9 +2137,8 @@ fun Modifier.fieldGlass(
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clip(shape)
             .then(
-                if (isMaterialBlur && spec.backdrop != null) {
+                if (isMaterialBlur) {
                     Modifier.material3SoftBlurSurface(
-                        backdrop = spec.backdrop,
                         shape = shape,
                         blurRadius = 18.dp,
                         darkAlpha = 0.62f,
@@ -2185,7 +2156,6 @@ fun Modifier.fieldGlass(
     }
     return this.fieldLiquidGlass(
         shape = shape,
-        backdrop = spec.backdrop,
         hazeState = spec.hazeState,
         isDark = spec.isDark,
         accentColor = resolvedAccent,

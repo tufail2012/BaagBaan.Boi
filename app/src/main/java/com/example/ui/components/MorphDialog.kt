@@ -63,7 +63,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -103,7 +102,7 @@ class InWindowDialogHostState {
 }
 
 val LocalInWindowDialogHost = compositionLocalOf<InWindowDialogHostState?> { null }
-val LocalRootDialogBackdrop = compositionLocalOf<Backdrop?> { null }
+val LocalInWindowGlassHostAvailable = compositionLocalOf { false }
 
 @Composable
 fun InWindowDialogOverlayHost(
@@ -379,32 +378,31 @@ fun isMorphDialogGlassActive(): Boolean {
 /**
  * Shared 3-tier Liquid Glass surface modifier for all custom [MorphDialog] cards
  * and migrated overlays:
- * - Tier 1 (in-window live glass): samples [LocalRootDialogBackdrop] via [navLiquidGlass].
- * - Tier 2 (separate dialog window / no root backdrop): frosted fill + specular sheen + rim border.
+ * - Tier 1 (in-window live glass): uses the root `LiquidGlassTheme` host via [navLiquidGlass].
+ * - Tier 2 (separate dialog window / no host): frosted fill + specular sheen + rim border.
  * - Tier 3 (Material 3 Expressive / Pure Flat / glass disabled): clean solid surface + subtle border.
  *
- * Never samples [LocalRootDialogBackdrop] when already inside a separate [DialogWindowProvider] window.
+ * Never uses cross-window glass when already inside a separate [DialogWindowProvider] window.
  */
 @Composable
 fun Modifier.morphDialogGlassSurface(
     shape: Shape = RoundedCornerShape(24.dp),
     solidFallbackColor: Color? = null,
 ): Modifier {
-    val rootBackdrop = LocalRootDialogBackdrop.current
+    val inWindowGlassHostAvailable = LocalInWindowGlassHostAvailable.current
     val isInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val glassConfig = LocalLiquidGlassConfig.current
     val glassEnabled = isMorphDialogGlassActive()
-    val useRealBackdropGlass = glassEnabled && rootBackdrop != null && !isInSeparateWindow
+    val useRealBackdropGlass = glassEnabled && inWindowGlassHostAvailable && !isInSeparateWindow
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
 
     return when {
         useRealBackdropGlass -> this
             .navLiquidGlass(
                 shape = cornerShape,
-                backdrop = rootBackdrop,
-                isMenu = true,
+                isMenu = false,
                 area = LiquidGlassArea.MENUS_AND_DIALOGS
             )
             .clip(cornerShape)

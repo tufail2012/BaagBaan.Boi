@@ -135,7 +135,6 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.boostMutedAlpha
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.legibilityTextShadow
-import com.example.ui.components.backdrop.Backdrop
 
 private val InsetEmeraldDark = Color(0xFF34D399)
 private val InsetEmeraldLight = Color(0xFF047857)
@@ -253,12 +252,11 @@ fun NewEntrySectionHeading(
  * Unified iOS Settings-style Liquid Glass section box housing one or more
  * [GroupedFieldAccordionRow] items separated by [GroupedSectionRowDivider].
  *
- * Strictly obeys all 3 visual modes (Liquid Glass over sibling backdrop, Material 3 Soft Blur,
- * Pure Flat + AMOLED Pure Black) with zero cyclic layerBackdrop and smooth 120Hz height spring.
+ * Strictly obeys all 3 visual modes (Liquid Glass, Material 3 Soft Blur,
+ * Pure Flat + AMOLED Pure Black) with smooth 120Hz height spring.
  */
 @Composable
 fun NewEntryGlassSectionBox(
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier,
@@ -270,7 +268,7 @@ fun NewEntryGlassSectionBox(
     }
     val isDarkOrAmoled = isDark || isAmoled
     val cardShape = remember { RoundedCornerShape(22.dp) }
-    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isLiquidGlass = isNewEntryLiquidGlassActive()
     val isMaterialBlur = MaterialLookPreference.enabled
     val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
@@ -325,12 +323,10 @@ fun NewEntryGlassSectionBox(
 
     val surfaceModifier = when {
         isLiquidGlass -> Modifier.recordsLiquidGlass(
-            backdrop = backdrop,
             shape = cardShape,
             area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
         isMaterialBlur -> Modifier.material3SoftBlurCard(
-            backdrop = backdrop,
             shape = cardShape
         )
         else -> Modifier
@@ -340,7 +336,7 @@ fun NewEntryGlassSectionBox(
 
     val density = LocalDensity.current
     var boxHeightPx by remember { mutableIntStateOf(0) }
-    val useGlassCutoutBoxes = cutoutActive && isLiquidGlass && backdrop != null
+    val useGlassCutoutBoxes = cutoutActive && isLiquidGlass
 
     CompositionLocalProvider(LocalVerticalMeniscusGroupState provides groupState) {
         Box(
@@ -366,7 +362,6 @@ fun NewEntryGlassSectionBox(
                                 .offset(y = segTopDp)
                                 .height(segHeightDp)
                                 .recordsLiquidGlass(
-                                    backdrop = backdrop,
                                     shape = cardShape,
                                     area = LiquidGlassArea.NEW_ENTRY_FORMS
                                 )
@@ -871,11 +866,10 @@ fun accordionCardBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = wh
  * Helper: true when New Entry cards should render real optical Liquid Glass.
  */
 @Composable
-private fun isNewEntryLiquidGlassActive(backdrop: Backdrop?): Boolean =
+private fun isNewEntryLiquidGlassActive(): Boolean =
     LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NEW_ENTRY_FORMS) &&
-        backdrop != null &&
         isGlassSupported()
 
 /**
@@ -1039,7 +1033,6 @@ fun FieldAccordionCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    backdrop: Backdrop? = null,
     testTag: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -1055,7 +1048,6 @@ fun FieldAccordionCard(
         isAmoled = isAmoled,
         onToggle = onToggle,
         modifier = modifier,
-        backdrop = backdrop,
         testTag = testTag,
         cornerRadiusDp = 18.dp,
         minHeaderHeight = 58.dp,
@@ -1082,7 +1074,6 @@ fun NewEntryAccordionCard(
     isAmoled: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     testTag: String? = null,
     cornerRadiusDp: Dp = 20.dp,
     minHeaderHeight: Dp = 68.dp,
@@ -1096,7 +1087,7 @@ fun NewEntryAccordionCard(
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
     val cardShape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp) }
-    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isLiquidGlass = isNewEntryLiquidGlassActive()
     val isMaterialBlur = MaterialLookPreference.enabled
     val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
@@ -1159,12 +1150,10 @@ fun NewEntryAccordionCard(
 
     val surfaceModifier = when {
         isLiquidGlass -> Modifier.recordsLiquidGlass(
-            backdrop = backdrop,
             shape = cardShape,
             area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
         isMaterialBlur -> Modifier.material3SoftBlurCard(
-            backdrop = backdrop,
             shape = cardShape
         )
         else -> Modifier
@@ -1744,13 +1733,12 @@ fun NewEntrySettingsSummaryCard(
     dueAmount: Double,
     isDark: Boolean,
     isAmoled: Boolean,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null
+    modifier: Modifier = Modifier
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val isMaterialBlur = MaterialLookPreference.enabled
     val cardShape = remember(isMaterialBlur) { RoundedCornerShape(if (isMaterialBlur) 22.dp else 18.dp) }
-    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isLiquidGlass = isNewEntryLiquidGlassActive()
     val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = if (isMaterialBlur) {
         MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1794,12 +1782,10 @@ fun NewEntrySettingsSummaryCard(
     }
     val surfaceModifier = when {
         isLiquidGlass -> Modifier.recordsLiquidGlass(
-            backdrop = backdrop,
             shape = cardShape,
             area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
-        isMaterialBlur && backdrop != null -> Modifier.material3SoftBlurCard(
-            backdrop = backdrop,
+        isMaterialBlur -> Modifier.material3SoftBlurCard(
             shape = cardShape
         )
         else -> Modifier

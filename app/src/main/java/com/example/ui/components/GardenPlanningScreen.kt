@@ -24,8 +24,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.animation.LocalRecordCardMorphController
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -57,7 +55,6 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 
 import kotlin.math.roundToInt
 import android.graphics.Bitmap
@@ -128,8 +125,6 @@ import com.example.ui.theme.DisplayPreferences
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListState
@@ -451,8 +446,6 @@ fun GardenPlanningScreen(
     onOpenDetail: (GardenPlanningEntry) -> Unit = {},
     onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {},
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null,
-    contentBackdrop: LayerBackdrop? = null,
     formListState: LazyListState = rememberLazyListState(),
     recordsListState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
@@ -530,7 +523,7 @@ fun GardenPlanningScreen(
     CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
         Surface(
             modifier = modifier.fillMaxSize(),
-            color = if (showHeader && backdrop == null) MaterialTheme.colorScheme.background else Color.Transparent
+            color = if (showHeader) MaterialTheme.colorScheme.background else Color.Transparent
         ) {
             Column(
                 modifier = Modifier
@@ -576,8 +569,7 @@ fun GardenPlanningScreen(
                     onNavigateToSettings = onNavigateToSettings,
                     onBack = null,
                     hazeState = effectiveHazeState,
-                    backdrop = backdrop,
-                    isScrolling = formListState.canScrollBackward || recordsListState.canScrollBackward
+                                        isScrolling = formListState.canScrollBackward || recordsListState.canScrollBackward
                 )
                 }
 
@@ -609,8 +601,7 @@ fun GardenPlanningScreen(
                                     onSaved = { viewModel.selectedTabIndex.value = 1 },
                                     customPaletteColor = gardenAccent,
                                     hazeState = effectiveHazeState,
-                                    backdrop = backdrop,
-                                    lazyListState = formListState,
+                                                                        lazyListState = formListState,
                                     showHeader = showHeader,
                                     themeMode = themeMode
                                 )
@@ -632,9 +623,7 @@ fun GardenPlanningScreen(
                                     onOpenVarietyQuantity = onOpenVarietyQuantity,
                                     customPaletteColor = gardenAccent,
                                     hazeState = effectiveHazeState,
-                                    backdrop = backdrop,
-                                    contentBackdrop = contentBackdrop,
-                                    lazyListState = recordsListState,
+                                                                                                            lazyListState = recordsListState,
                                     showHeader = showHeader
                                 )
                             }
@@ -654,12 +643,10 @@ private fun FormSectionHeader(
     accentColor: Color,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null
 ) {
     GlassSectionHeaderLabel(
         text = title,
-        backdrop = backdrop,
         hazeState = hazeState,
         isDark = isDark,
         accentColor = accentColor,
@@ -670,16 +657,15 @@ private fun FormSectionHeader(
 @Composable
 private fun Modifier.formLiquidGlassContainer(
     shape: CornerBasedShape = appCardShape(),
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean
 ): Modifier {
     val container = MaterialTheme.colorScheme.surface
     return this
         .clip(shape)
-        .liquidGlassNav(shape = shape, backdrop = backdrop)
+        .liquidGlassNav(shape = shape)
         .then(
-            if (backdrop == null || !isGlassSupported()) {
+            if (!isGlassSupported()) {
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
                 } else {
@@ -738,7 +724,6 @@ private fun FormFieldDivider(
 private fun NestedLiquidGlassSection(
     modifier: Modifier = Modifier,
     shape: CornerBasedShape = appCardShape(),
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean,
     content: @Composable ColumnScope.() -> Unit
@@ -750,7 +735,7 @@ private fun NestedLiquidGlassSection(
             .fillMaxWidth()
             .flatSurface(shape, isDark)
     ) {
-        val sectionFieldSpec = FieldGlassSpec(backdrop, hazeState, isDark, flat = true)
+        val sectionFieldSpec = FieldGlassSpec(hazeState, isDark, flat = true)
         CompositionLocalProvider(
             LocalFieldGlassSpec provides sectionFieldSpec
         ) {
@@ -770,7 +755,6 @@ fun GardenPlanningFormTab(
     onSaved: () -> Unit,
     customPaletteColor: Color? = null,
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null,
     lazyListState: LazyListState = rememberLazyListState(),
     showHeader: Boolean = true,
     themeMode: com.example.ui.AppThemeMode = com.example.ui.AppThemeMode.SYSTEM
@@ -1145,12 +1129,6 @@ fun GardenPlanningFormTab(
 
     lazyListState.rememberScrollHapticFeedback()
 
-    val newEntryPageBackdrop = rememberLayerBackdrop()
-    val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
-        rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
-    } else {
-        newEntryPageBackdrop
-    }
     var additionalDetailsExpanded by remember(editingEntryId) {
         mutableStateOf(false)
     }
@@ -1170,11 +1148,9 @@ fun GardenPlanningFormTab(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(newEntryPageBackdrop)
         ) {
             CompositionLocalProvider(
-                LocalMatteStudioForm provides true,
-                LocalNewEntryGlassBackdrop provides null
+                LocalMatteStudioForm provides true
             ) {
                 val innerShape = RoundedCornerShape(14.dp)
                 val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
@@ -1245,8 +1221,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_booking", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 0, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             GroupedFieldAccordionRow(
@@ -1296,8 +1271,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_farmer", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 1, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             GroupedFieldAccordionRow(
@@ -1495,8 +1469,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_garden_specs", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 2, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             if (isMultiVarietyEnabled) {
@@ -1592,8 +1565,7 @@ fun GardenPlanningFormTab(
                                             onRemove = {
                                                 viewModel.removeVarietyLine(index)
                                             },
-                                            backdrop = backdrop
-                                        )
+                                                                                    )
                                     }
 
                                     if (varietyLines.isNotEmpty()) {
@@ -2239,8 +2211,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_payment", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 3, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             val paidSummary = when {
@@ -2407,8 +2378,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_dates", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 4, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             GroupedFieldAccordionRow(
@@ -2555,8 +2525,7 @@ fun GardenPlanningFormTab(
                     item(key = "section_additional", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 5, role = SquishyOverscrollRole.CARD),
-                            backdrop = backdrop,
-                            isDark = isDark,
+                                                        isDark = isDark,
                             isAmoled = isAmoled
                         ) {
                             GroupedFieldAccordionRow(
@@ -2642,8 +2611,7 @@ fun GardenPlanningFormTab(
                                     onSelectTemplate = { viewModel.selectedTemplate.value = it },
                                     generatedMessage = previewMsg,
                                     isDark = isDark,
-                                    backdrop = backdrop,
-                                    hazeState = effectiveHaze
+                                                                        hazeState = effectiveHaze
                                 )
                             }
                         }
@@ -2679,8 +2647,7 @@ fun GardenPlanningFormTab(
                                 dueAmount = remainingBalance,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = backdrop
-                            )
+                                                            )
 
                             val commitGardenSave: () -> Unit = {
                                 if (!isSaving) {
@@ -3033,8 +3000,7 @@ fun GardenPlanningFormTab(
             newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
             recordsLabel = "Records (${allEntriesList.size})",
             accentColor = gardenAccent,
-            backdrop = floatingControlsBackdrop,
-            modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -3197,18 +3163,9 @@ fun GardenPlanningRecordsTab(
     onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {},
     customPaletteColor: Color? = null,
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null,
-    contentBackdrop: LayerBackdrop? = null,
     lazyListState: LazyListState = rememberLazyListState(),
     showHeader: Boolean = true
 ) {
-    val localGardenScrollBackdrop = rememberLayerBackdrop()
-    val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
-        rememberCombinedBackdrop(backdrop, localGardenScrollBackdrop)
-    } else {
-        localGardenScrollBackdrop
-    }
-    val fabEffectiveBackdrop = floatingControlsBackdrop
     val paletteAccent = customPaletteColor ?: com.example.ui.theme.getSectionAccentColor("Garden Planning", customPaletteColor = customPaletteColor)
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -3884,8 +3841,7 @@ fun GardenPlanningRecordsTab(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(localGardenScrollBackdrop)
-            ) {
+                    ) {
                 val gardenRecordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -3923,8 +3879,7 @@ fun GardenPlanningRecordsTab(
                                 title = "Garden Planning Recording Book",
                                 count = displayedEntries.size,
                                 hazeState = effectiveHazeState,
-                                backdrop = backdrop,
-                                isSummaryCollapsed = isSummaryCollapsed,
+                                                                isSummaryCollapsed = isSummaryCollapsed,
                                 onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
                                 onShareBookSummary = { showExportSheet = true }
                             )
@@ -3941,8 +3896,7 @@ fun GardenPlanningRecordsTab(
                                 isDark = isDark,
                                 testTagPrefix = "garden_search",
                                 hazeState = effectiveHazeState,
-                                backdrop = backdrop,
-                                showInlineSearchBox = false,
+                                                                showInlineSearchBox = false,
                                 leadingFilterContent = {
                                     RootstockFilterDropdown(
                                         selectedFilter = selectedRootstockFilter,
@@ -3952,8 +3906,7 @@ fun GardenPlanningRecordsTab(
                                         isAmoled = isAmoled,
                                         testTagPrefix = "garden_rootstock_filter",
                                         hazeState = effectiveHazeState,
-                                        backdrop = backdrop
-                                    )
+                                                                            )
                                 }
                             )
 
@@ -3967,8 +3920,7 @@ fun GardenPlanningRecordsTab(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     accentColor = paletteAccent,
-                                    backdrop = backdrop,
-                                    onExpandClick = { isSummaryCollapsed = false }
+                                                                        onExpandClick = { isSummaryCollapsed = false }
                                 )
                             } else {
                                 RecordsSummaryMetricCards(
@@ -3981,8 +3933,7 @@ fun GardenPlanningRecordsTab(
                                     isDark = isDark,
                                     paletteAccent = paletteAccent,
                                     hazeState = effectiveHazeState,
-                                    backdrop = backdrop,
-                                    activeFilterKey = activeStatusChip,
+                                                                        activeFilterKey = activeStatusChip,
                                     paidCount = quickStatusCounts.paid,
                                     advanceCount = quickStatusCounts.partial,
                                     pendingCount = quickStatusCounts.pendingDue,
@@ -4080,8 +4031,7 @@ fun GardenPlanningRecordsTab(
                                     accentColor = paletteAccent,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
-                                    backdrop = backdrop,
-                                    testTagPrefix = "garden"
+                                                                        testTagPrefix = "garden"
                                 )
                             }
                         }
@@ -4167,8 +4117,7 @@ fun GardenPlanningRecordsTab(
                                         inSelectionMode = inSelectionMode,
                                         onToggleSelect = { toggleSelectEntry(entry.id) },
                                         onOpenDetail = { onOpenDetail(entry) },
-                                        backdrop = backdrop,
-                                        paletteAccent = paletteAccent
+                                                                                paletteAccent = paletteAccent
                                     )
                                 } else {
                                     val toggleEntryReceived: () -> Unit = {
@@ -4214,8 +4163,7 @@ fun GardenPlanningRecordsTab(
                                             isDark = isDark,
                                             paletteAccent = paletteAccent,
                                             hazeState = effectiveHazeState,
-                                            backdrop = backdrop
-                                        )
+                                                                                    )
                                     }
                                 }
                             }
@@ -4246,8 +4194,7 @@ fun GardenPlanningRecordsTab(
                     newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                     recordsLabel = "Records (${displayedEntries.size})",
                     accentColor = paletteAccent,
-                    backdrop = floatingControlsBackdrop,
-                    modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -4296,8 +4243,7 @@ fun GardenPlanningRecordsTab(
                     },
                     onDeleteSelected = { showBulkDeleteDialog = true },
                     onExitSelection = { selectedIds = emptySet() },
-                    backdrop = fabEffectiveBackdrop,
-                    accentColor = paletteAccent,
+                                        accentColor = paletteAccent,
                     isDark = isDark,
                     isAmoled = isAmoled
                 )
@@ -4325,8 +4271,7 @@ fun GardenPlanningRecordsTab(
                     accentColor = paletteAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = fabEffectiveBackdrop,
-                    hazeState = effectiveHazeState,
+                                        hazeState = effectiveHazeState,
                     fabTestTag = "fab_add_garden_record",
                     testTagPrefix = "garden_search",
                     placeholderText = "Search name, phone, village, serial..."
@@ -4355,8 +4300,7 @@ fun GardenPlanningRecordsTab(
                     accentColor = paletteAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = fabEffectiveBackdrop,
-                    hazeState = effectiveHazeState,
+                                        hazeState = effectiveHazeState,
                     testTag = "garden_scroll_to_top_btn"
                 )
             }
@@ -4916,7 +4860,6 @@ private fun CompactGardenRecordRow(
     inSelectionMode: Boolean,
     onToggleSelect: () -> Unit,
     onOpenDetail: () -> Unit,
-    backdrop: Backdrop? = null,
     paletteAccent: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptics = rememberHaptics()
@@ -4964,8 +4907,7 @@ private fun CompactGardenRecordRow(
                 }
             }
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = rowShape,
+                                shape = rowShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = if (isSelected) paletteAccent else null,
@@ -5381,7 +5323,6 @@ private fun FloatingGardenMultiSelectBar(
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     onExitSelection: () -> Unit,
-    backdrop: Backdrop?,
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
@@ -5405,8 +5346,7 @@ private fun FloatingGardenMultiSelectBar(
         modifier = modifier
             .fillMaxWidth()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = barShape,
+                                shape = barShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = accentColor.copy(alpha = 0.45f),
@@ -5650,7 +5590,6 @@ private fun GardenPlanningRecordCard(
     isDark: Boolean = isAppInDarkMode(),
     paletteAccent: Color = MaterialTheme.colorScheme.primary,
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null
 ) {
     @Suppress("UNUSED_EXPRESSION")
     currencyFormat
@@ -5712,8 +5651,7 @@ private fun GardenPlanningRecordCard(
             }
             .expressiveExpand()
             .recordsCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
+                                shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 activeBorderColor = if (isSelected) paletteAccent else null,
@@ -6616,46 +6554,6 @@ fun GardenBookingRecordDetailDialog(
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
 
     val detailHazeState = remember { HazeState() }
-    val detailSurfaceColor = MaterialTheme.colorScheme.surface
-    val detailPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(detailSurfaceColor) {
-            {
-                drawRect(detailSurfaceColor)
-                drawContent()
-            }
-        }
-    val detailGlassBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
-    val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
-    val detailPopupVendoredBackdrop = rememberPopupBackdrop(
-        backdrop = detailGlassBackdrop,
-        sourceCoordinatesProvider = detailBackdropCoordsProvider
-    )
-    val detailKyantBackdrop = detailGlassBackdrop
-    val detailPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = detailKyantBackdrop,
-        sourceCoordinatesProvider = detailBackdropCoordsProvider
-    )
-
-    val receiptCardBg = if (isDark) Color(0xFF1E293B) else Color.White
-    val receiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(receiptCardBg) {
-            {
-                drawRect(receiptCardBg)
-                drawContent()
-            }
-        }
-    val receiptGlassBackdrop = rememberLayerBackdrop(onDraw = receiptPaintBackdrop)
-    val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
-    val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
-        backdrop = receiptGlassBackdrop,
-        sourceCoordinatesProvider = receiptBackdropCoordsProvider
-    )
-    val receiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = receiptGlassBackdrop,
-        sourceCoordinatesProvider = receiptBackdropCoordsProvider
-    )
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
     val useRealGlassHeader = !isMaterialLookDialog &&
@@ -6665,14 +6563,6 @@ fun GardenBookingRecordDetailDialog(
             com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
         )
     val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val detailAmbientPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(sheetColor) {
-            {
-                drawRect(sheetColor)
-                drawContent()
-            }
-        }
-    val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
     val listState = rememberLazyListState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
@@ -6784,9 +6674,7 @@ fun GardenBookingRecordDetailDialog(
     }
 
     CompositionLocalProvider(
-        LocalAppGlassHazeState provides detailHazeState,
-        LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
-        LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
+        LocalAppGlassHazeState provides detailHazeState
     ) {
         Box(
             modifier = Modifier
@@ -6798,21 +6686,17 @@ fun GardenBookingRecordDetailDialog(
                     indication = null,
                     onClick = {}
                 )
-                .onGloballyPositioned { detailBackdropCoords.value = it }
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
                 Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(detailGlassBackdrop)
                         .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
-                    // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(detailAmbientBackdrop)
                     ) {
                         PremiumGlassAmbientBackdrop(
                             accentColor = paletteAccent,
@@ -6885,8 +6769,7 @@ fun GardenBookingRecordDetailDialog(
                             accentColor = paletteAccent,
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            context = context,
+                                                        context = context,
                             onWhatsAppClick = { showWhatsAppQuickSheet = true },
                             onReceiptClick = openReceiptPreview,
                             onQuickPayClick = { showQuickPayDialog = true },
@@ -6950,8 +6833,7 @@ fun GardenBookingRecordDetailDialog(
                             completedDeliveredLabel = "Received",
                             accentColor = paletteAccent,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            showTogglePill = true,
+                                                        showTogglePill = true,
                             cancelledDate = if (isEntryCancelled) storedCancelledDate else "",
                             onToggleDelivered = toggleGardenReceivedAction
                         )
@@ -7106,8 +6988,7 @@ fun GardenBookingRecordDetailDialog(
                             rows = gardenDetailRows,
                             accentColor = paletteAccent,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            extraContent = if (parsedLines.isNotEmpty() || currentEntry.notes.isNotBlank()) {
+                                                        extraContent = if (parsedLines.isNotEmpty() || currentEntry.notes.isNotBlank()) {
                                 {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         if (parsedLines.isNotEmpty()) {
@@ -7153,8 +7034,7 @@ fun GardenBookingRecordDetailDialog(
                                     role = SquishyOverscrollRole.CARD
                                 )
                                 .bookingDetailLiquidGlass(
-                                    backdrop = detailAmbientBackdrop,
-                                    shape = RoundedCornerShape(24.dp)
+                                                                        shape = RoundedCornerShape(24.dp)
                                 )
                                 .testTag("site_trellis_work_card")
                         ) {
@@ -7233,8 +7113,7 @@ fun GardenBookingRecordDetailDialog(
                                         },
                                         description = "Toggle Trellis Completed",
                                         activeColor = Color(0xFF10B981),
-                                        backdrop = detailAmbientBackdrop,
-                                        modifier = Modifier.testTag("trellis_completed_toggle")
+                                                                                modifier = Modifier.testTag("trellis_completed_toggle")
                                     )
                                 }
                             }
@@ -7261,8 +7140,7 @@ fun GardenBookingRecordDetailDialog(
                             isCancelled = isEntryCancelled,
                             accentColor = paletteAccent,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop,
-                            onAddPaymentClick = { showQuickPayDialog = true },
+                                                        onAddPaymentClick = { showQuickPayDialog = true },
                             onDeleteInstallment = { idx -> installmentToDeleteIndex = idx }
                         )
                         }
@@ -7281,8 +7159,7 @@ fun GardenBookingRecordDetailDialog(
                             accentColor = paletteAccent,
                             isDark = isDark,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            backdrop = detailAmbientBackdrop
-                        )
+                                                    )
                         }
                     }
                 }
@@ -7295,8 +7172,7 @@ fun GardenBookingRecordDetailDialog(
                     isCollapsed = isLargeTitleCollapsed,
                     onBack = onDismiss,
                     hazeState = if (isMaterialLookDialog) null else detailHazeState,
-                    backdrop = detailPopupKyantBackdrop,
-                    isDark = isDark,
+                                        isDark = isDark,
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
                     modifier = Modifier.align(Alignment.TopCenter)
@@ -7310,8 +7186,7 @@ fun GardenBookingRecordDetailDialog(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     hazeState = if (isMaterialLookDialog) null else detailHazeState,
-                    backdrop = detailPopupKyantBackdrop,
-                    onPrimaryClick = {
+                                        onPrimaryClick = {
                         if (remainingBalance > 0.01 && !isEntryCancelled) {
                             showQuickPayDialog = true
                         } else {
@@ -7756,8 +7631,6 @@ fun GardenBookingRecordDetailDialog(
         }
 
         CompositionLocalProvider(
-            LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
-            LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop,
             LocalAppGlassHazeState provides detailHazeState
         ) {
             MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
@@ -7769,7 +7642,6 @@ fun GardenBookingRecordDetailDialog(
                         .then(
                             when {
                                 isMaterialLookReceipt -> Modifier.material3SoftBlurSurface(
-                                    backdrop = detailPopupKyantBackdrop,
                                     shape = popupShape,
                                     blurRadius = 26.dp,
                                     darkAlpha = 0.72f,
@@ -7781,7 +7653,6 @@ fun GardenBookingRecordDetailDialog(
                                     ) -> Modifier
                                     .liquidGlassNav(
                                         shape = popupShape,
-                                        backdrop = detailPopupKyantBackdrop,
                                         isMenu = true,
                                         area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
                                     )
@@ -7817,8 +7688,6 @@ fun GardenBookingRecordDetailDialog(
                                     )
                             }
                         )
-                        .onGloballyPositioned { receiptBackdropCoords.value = it }
-                        .layerBackdrop(receiptGlassBackdrop)
                 ) {
                     Column(
                         modifier = Modifier
@@ -7961,12 +7830,7 @@ fun GardenBookingRecordDetailDialog(
         }
     }
 
-    // Share Receipt Confirmation Dialog
-    val shareReceiptVendoredBackdrop = if (receiptPreviewBitmap != null) receiptPopupVendoredBackdrop else detailPopupVendoredBackdrop
-    val shareReceiptKyantBackdrop = if (receiptPreviewBitmap != null) receiptPopupKyantBackdrop else detailPopupKyantBackdrop
     CompositionLocalProvider(
-        LocalMorphMenuBackdrop provides shareReceiptVendoredBackdrop,
-        LocalDropdownGlassBackdrop provides shareReceiptKyantBackdrop,
         LocalAppGlassHazeState provides detailHazeState
     ) {
         if (showShareReceiptConfirm) {
@@ -8227,8 +8091,7 @@ private fun GardenRecordSummaryCards(
     totalKanal: Double = 0.0,
     isDark: Boolean,
     paletteAccent: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null,
-    hazeState: HazeState? = null
+        hazeState: HazeState? = null
 ) {
     val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
     val kanalSubtitle = remember(totalKanal, groupingPref) { formatGardenTotalKanal(totalKanal) }
@@ -8250,8 +8113,7 @@ private fun GardenRecordSummaryCards(
                 icon = Icons.Default.AccountBalanceWallet,
                 accentColor = paletteAccent,
                 isDark = isDark,
-                backdrop = backdrop,
-                hazeState = hazeState,
+                                hazeState = hazeState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -8264,8 +8126,7 @@ private fun GardenRecordSummaryCards(
                 icon = Icons.Default.CheckCircle,
                 accentColor = paletteAccent,
                 isDark = isDark,
-                backdrop = backdrop,
-                hazeState = hazeState,
+                                hazeState = hazeState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -8285,8 +8146,7 @@ private fun GardenRecordSummaryCards(
                 icon = Icons.Default.HourglassTop,
                 accentColor = if (isDark) Color(0xFFE57373) else Color(0xFFC62828),
                 isDark = isDark,
-                backdrop = backdrop,
-                hazeState = hazeState,
+                                hazeState = hazeState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -8300,8 +8160,7 @@ private fun GardenRecordSummaryCards(
                 icon = Icons.Default.Inventory2,
                 accentColor = if (isDark) Color(0xFF64B5F6) else Color(0xFF0288D1),
                 isDark = isDark,
-                backdrop = backdrop,
-                hazeState = hazeState,
+                                hazeState = hazeState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -8319,7 +8178,6 @@ private fun GardenSummaryCardItem(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null
 ) {
     val cardShape = appMediumShape()
@@ -8327,9 +8185,8 @@ private fun GardenSummaryCardItem(
         modifier = modifier
             .heightIn(min = 82.dp)
             .then(
-                if (backdrop != null && isGlassSupported()) {
+                if (isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
-                        backdrop = backdrop,
                         shape = cardShape
                     )
                 } else {
@@ -8412,8 +8269,7 @@ fun GardenPlanningVarietyLineCard(
     textFieldShape: RoundedCornerShape,
     onUpdate: (VarietyLine) -> Unit,
     onRemove: () -> Unit,
-    backdrop: Backdrop? = null
-) {
+    ) {
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
     val isAmoled = isAppInAmoledMode()
     val cardShape = remember { RoundedCornerShape(14.dp) }

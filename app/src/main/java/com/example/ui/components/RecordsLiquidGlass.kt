@@ -10,8 +10,6 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -19,47 +17,35 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.cardShadowElevationDp
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import java.util.Random
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.effects.vibrancy
-import com.example.ui.components.backdrop.highlight.Highlight
-import com.example.ui.components.backdrop.shadow.Shadow
+import com.wexpa.liquidglass.Glass as WexpaGlass
+import com.wexpa.liquidglass.glassEffect
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
 /**
- * Liquid Glass modifier strictly for Records section components
- * reusing the canonical LiquidGlassNav implementation (vibrancy, blur 8.dp,
- * lens on API 33+, Highlight.Default, Shadow.Default, and surface tint).
+ * Liquid Glass modifier for Records and app-wide card surfaces, routed through
+ * the central [opticalFoldLiquidGlass] adapter powered by `com.wexpa.liquidglass`.
  */
 @Composable
 fun Modifier.recordsLiquidGlass(
-    backdrop: Backdrop?,
     shape: Shape,
     customSurfaceTint: Color? = null,
     area: com.example.ui.theme.LiquidGlassArea = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
 ): Modifier {
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(percent = 50)
-    if ((!com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled) ||
-        (com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled && !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(area)) ||
-        backdrop == null
-    ) {
+    val useLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled &&
+        !com.example.ui.theme.MaterialLookPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(area)
+    if (!useLiquidGlass) {
         val isAmoled = isAppInAmoledMode()
         val isDark = isAppInDarkMode()
         val flatBg = when {
@@ -77,9 +63,8 @@ fun Modifier.recordsLiquidGlass(
             .border(0.75.dp, flatBorder, cornerShape)
     }
     val config = com.example.ui.theme.LocalLiquidGlassConfig.current
-    return this.kyant0LiquidGlass(
+    return this.opticalFoldLiquidGlass(
         shape = cornerShape,
-        backdrop = backdrop,
         config = config,
         isMenu = false,
         area = area
@@ -87,16 +72,10 @@ fun Modifier.recordsLiquidGlass(
 }
 
 /**
- * Liquid Glass modifier specifically for dropdown menus in the Records and Garden Planning sections:
- * - Seamless frosted translucent surface using Haze and custom gradients
- * - Designed specifically for popup/dropdown windows where cross-window hardware backdrop
- *   sampling causes BLASTBufferQueue transaction leaks on window destruction (dtor)
- * - Safe across all Android versions (including Android 16 / SDK 36 on Samsung)
- * - Multi-stop rim light border and soft depth shadow
+ * Frosted dropdown menu modifier using Haze for separate popup/dropdown windows.
  */
 @Composable
 fun Modifier.recordsDropdownLiquidGlass(
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     shape: Shape = appMediumShape()
 ): Modifier {
@@ -164,19 +143,14 @@ fun Modifier.recordsDropdownLiquidGlass(
         .border(0.8.dp, rimBrush, shape)
 }
 
-internal const val DROPDOWN_REAL_GLASS_ENABLED = true   // kill switch: false = old Haze-only look everywhere
-
-val LocalDropdownGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
-
 /**
- * Cached 64x64 procedural monochrome film-grain tile matching Mochy-Music's
- * frosted chrome texture (deterministic seed 0x6A55, drawn at alpha = 0.035f).
+ * Cached 64x64 procedural monochrome film-grain tile.
  */
 internal val FrostGrainBrush: ShaderBrush by lazy {
     val size = 64
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val pixels = IntArray(size * size)
-    val rng = Random(0x6A55L)
+    val rng = java.util.Random(0x6A55L)
     for (i in pixels.indices) {
         val v = rng.nextInt(256)
         pixels[i] = android.graphics.Color.argb(255, v, v, v)
@@ -186,9 +160,6 @@ internal val FrostGrainBrush: ShaderBrush by lazy {
     ShaderBrush(shader)
 }
 
-/**
- * Clamps backdrop blur radius on API 31–34 to 54f px to stay within RenderNode limits.
- */
 internal fun mochyClampedBlurPx(rawPx: Float): Float {
     return if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         rawPx.coerceAtMost(54f)
@@ -197,9 +168,6 @@ internal fun mochyClampedBlurPx(rawPx: Float): Float {
     }
 }
 
-/**
- * Mochy-Music GPU downscale rule for backdrop capture layers.
- */
 internal fun mochyBackdropScale(blurPx: Float): Float = when {
     blurPx >= 64f -> 0.25f
     blurPx >= 16f -> 0.5f
@@ -207,17 +175,11 @@ internal fun mochyBackdropScale(blurPx: Float): Float = when {
 }
 
 /**
- * Shared Material 3 blur-only frosted surface using the vendored LayerBackdrop pipeline
- * calibrated to Mochy-Music's frosted chrome parameters (16.dp default blur, 0.78f tint
- * alpha, 0.035f film grain overlay, 0.75.dp hairline border with subtle top highlight,
- * and 6.3.dp ambient drop shadow).
- *
- * Uses [Build.VERSION_CODES.S] (API 31+) directly because [isGlassSupported] returns false
- * when Material look is enabled.
+ * Shared soft translucent surface modifier. Uses `com.wexpa.liquidglass` in Liquid Glass
+ * mode and clean elevated tonal surface in Material 3 Expressive / Pure Flat modes.
  */
 @Composable
 fun Modifier.material3SoftBlurSurface(
-    backdrop: Backdrop?,
     shape: Shape = appCardShape(),
     blurRadius: Dp = 16.dp,
     darkAlpha: Float = 0.78f,
@@ -262,33 +224,12 @@ fun Modifier.material3SoftBlurSurface(
     } else {
         Modifier
     }
-    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    if (backdrop != null && supportsBlur) {
-        val density = LocalDensity.current
-        val vendoredBackdrop = backdrop
-        val rawBlurPx = with(density) { blurRadius.toPx() }
-        val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
-        val scale = mochyBackdropScale(clampedRawPx)
-        val effectiveBlurPx = clampedRawPx * scale
+    val useWexpaGlass = com.example.ui.theme.LiquidGlassPreference.enabled &&
+        !com.example.ui.theme.MaterialLookPreference.enabled
+    if (useWexpaGlass) {
         return this
             .then(shadowModifier)
-            .drawBackdrop(
-                backdrop = vendoredBackdrop,
-                shape = { cornerShape },
-                effects = {
-                    if (effectiveBlurPx > 0.5f) {
-                        blur(
-                            radius = effectiveBlurPx,
-                            edgeTreatment = TileMode.Clamp
-                        )
-                    }
-                },
-                onDrawSurface = {
-                    drawRect(color = surfaceTint, size = size)
-                    drawRect(brush = FrostGrainBrush, alpha = 0.035f, size = size)
-                },
-                backdropScale = scale
-            )
+            .glassEffect(WexpaGlass.Regular.tint(surfaceTint), cornerShape)
             .then(borderModifier)
     }
     val fallbackTint = if (isDarkOrAmoled) {
@@ -309,15 +250,13 @@ fun Modifier.material3SoftBlurSurface(
 }
 
 /**
- * Shared Material 3 soft frosted blur modifier for Records booking cards, summary metric cards,
+ * Shared soft blur card modifier for Records booking cards, summary metric cards,
  * and floating actions across both FarmerRecordsScreen and GardenPlanningScreen.
  */
 @Composable
 fun Modifier.material3SoftBlurCard(
-    backdrop: Backdrop? = null,
     shape: Shape = appCardShape()
 ): Modifier = material3SoftBlurSurface(
-    backdrop = backdrop,
     shape = shape,
     blurRadius = 16.dp,
     darkAlpha = 0.78f,
@@ -328,14 +267,4 @@ fun Modifier.material3SoftBlurCard(
 fun Modifier.dropdownLiquidGlass(
     hazeState: HazeState? = null,
     shape: CornerBasedShape = appMediumShape()
-): Modifier {
-    val popupBackdrop = LocalDropdownGlassBackdrop.current
-    val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
-    )
-    return if (DROPDOWN_REAL_GLASS_ENABLED && popupBackdrop != null && isGlassSupported() && menusGlassEnabled) {
-        this.profileMenuLiquidGlass(backdrop = popupBackdrop, hazeState = hazeState, shape = shape)
-    } else {
-        this.recordsDropdownLiquidGlass(hazeState = hazeState, shape = shape)
-    }
-}
+): Modifier = this.recordsDropdownLiquidGlass(hazeState = hazeState, shape = shape)

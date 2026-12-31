@@ -28,7 +28,6 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.util.WhatsAppHelper
-import com.example.ui.components.backdrop.Backdrop
 import org.json.JSONArray
 import java.util.Calendar
 import java.util.Locale
@@ -519,7 +518,6 @@ internal fun highlightSearchMatch(
  */
 @Composable
 internal fun Modifier.spotlightCardSurface(
-    backdrop: Backdrop?,
     shape: Shape = appCardShape(),
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
@@ -531,19 +529,17 @@ internal fun Modifier.spotlightCardSurface(
     val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
     return when {
-        isLiquidGlass && backdrop != null && isGlassSupported() -> {
+        isLiquidGlass && isGlassSupported() -> {
             this
                 .clip(cornerShape)
                 .liquidGlassNav(
                     shape = cornerShape,
-                    backdrop = backdrop,
                     area = LiquidGlassArea.RECORDS_AND_CARDS
                 )
                 .glassEdge(cornerShape, LiquidGlassArea.RECORDS_AND_CARDS)
         }
         isMaterialLook -> {
             this.material3SoftBlurCard(
-                backdrop = backdrop,
                 shape = cornerShape
             )
         }

@@ -423,7 +423,6 @@ fun GlassColorPickerDialog(
                             valueRange = 0f..360f,
                             activeColor = accentColor,
                             inactiveColor = separatorColor,
-                            backdrop = null,
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -449,7 +448,6 @@ fun GlassColorPickerDialog(
                             valueRange = 0f..100f,
                             activeColor = accentColor,
                             inactiveColor = separatorColor,
-                            backdrop = null,
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -475,7 +473,6 @@ fun GlassColorPickerDialog(
                             valueRange = 0f..100f,
                             activeColor = accentColor,
                             inactiveColor = separatorColor,
-                            backdrop = null,
                             modifier = Modifier.fillMaxWidth(),
                         )
 

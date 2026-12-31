@@ -143,9 +143,6 @@ import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -346,19 +343,7 @@ fun PayFlowPartyDetailScreen(
         label = "party_detail_split_ratio"
     )
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(themeBgBrush, isAmoled) {
-        {
-            if (isAmoled) {
-                drawRect(Color.Black)
-            } else {
-                drawRect(brush = themeBgBrush)
-            }
-            drawContent()
-        }
-    }
     val headerHazeState = remember { HazeState() }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val listState = rememberLazyListState()
     listState.rememberScrollHapticFeedback()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
@@ -460,13 +445,10 @@ fun PayFlowPartyDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
-            // Layer A: STRICTLY CLOSED background-only sibling Box (never wraps LazyColumn)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(ambientBackdrop)
             ) {
                 if (detailWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -520,8 +502,7 @@ fun PayFlowPartyDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .payFlowWalletCardSurface(
-                                        backdrop = ambientBackdrop,
-                                        cornerRadius = 26.dp,
+                                                                                cornerRadius = 26.dp,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         tintAccent = blueSlate.copy(alpha = 0.72f)
@@ -707,8 +688,7 @@ fun PayFlowPartyDetailScreen(
                                             .payFlowGlassFilterChip(
                                                 selected = isSelected,
                                                 selectedColor = accentColor,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
+                                                                                                isDark = isDark,
                                                 isAmoled = isAmoled
                                             )
                                             .iosPressable {
@@ -740,8 +720,7 @@ fun PayFlowPartyDetailScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .payFlowWalletCardSurface(
-                                            backdrop = ambientBackdrop,
-                                            cornerRadius = 22.dp,
+                                                                                        cornerRadius = 22.dp,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             elevateSpecular = false
@@ -810,8 +789,7 @@ fun PayFlowPartyDetailScreen(
                                     ) {
                                         PaymentThreadBubbleCard(
                                             tx = item.transaction,
-                                            backdrop = ambientBackdrop,
-                                            isDark = isDark,
+                                                                                        isDark = isDark,
                                             isAmoled = isAmoled,
                                             blueSlate = accentColor,
                                             emerald = emerald,
@@ -847,8 +825,7 @@ fun PayFlowPartyDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .payFlowWalletCardSurface(
-                                    backdrop = ambientBackdrop,
-                                    cornerRadius = 26.dp,
+                                                                        cornerRadius = 26.dp,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     tintAccent = if (abs(summary.netBalance) <= 0.01) Color.Transparent else balanceColor
@@ -1179,8 +1156,7 @@ fun PayFlowPartyDetailScreen(
                                             .payFlowGlassFilterChip(
                                                 selected = isSelected,
                                                 selectedColor = color,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
+                                                                                                isDark = isDark,
                                                 isAmoled = isAmoled
                                             )
                                             .iosPressable {
@@ -1217,8 +1193,7 @@ fun PayFlowPartyDetailScreen(
                                             .payFlowGlassFilterChip(
                                                 selected = isModeActive,
                                                 selectedColor = accentColor,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
+                                                                                                isDark = isDark,
                                                 isAmoled = isAmoled
                                             )
                                             .iosPressable {
@@ -1262,8 +1237,7 @@ fun PayFlowPartyDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .payFlowWalletCardSurface(
-                                        backdrop = ambientBackdrop,
-                                        cornerRadius = 22.dp,
+                                                                                cornerRadius = 22.dp,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         elevateSpecular = false
@@ -1316,8 +1290,7 @@ fun PayFlowPartyDetailScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .payFlowWalletCardSurface(
-                                            backdrop = ambientBackdrop,
-                                            cornerRadius = 22.dp,
+                                                                                        cornerRadius = 22.dp,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             elevateSpecular = false
@@ -1368,8 +1341,7 @@ fun PayFlowPartyDetailScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onBack,
             hazeState = headerHazeState,
-            backdrop = headerBackdrop,
-            isDark = isDark,
+                        isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "payflow_detail_back_button",
             backIconTint = accentColor,
@@ -1425,8 +1397,7 @@ fun PayFlowPartyDetailScreen(
                 Box(
                     modifier = Modifier
                         .payFlowWalletCardSurface(
-                            backdrop = headerBackdrop,
-                            cornerRadius = 24.dp,
+                                                        cornerRadius = 24.dp,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             tintAccent = accentColor,
@@ -1474,14 +1445,12 @@ fun PayFlowPartyDetailScreen(
                             useGlassDock -> Modifier
                                 .liquidGlassNav(
                                     shape = dockShape,
-                                    backdrop = headerBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                                                        area = LiquidGlassArea.NAV_AND_HEADER
                                 )
                                 .glassEdge(dockShape, LiquidGlassArea.NAV_AND_HEADER)
                             MaterialLookPreference.enabled -> Modifier
                                 .material3SoftBlurSurface(
-                                    backdrop = headerBackdrop,
-                                    shape = dockShape,
+                                                                        shape = dockShape,
                                     blurRadius = 22.dp,
                                     darkAlpha = 0.72f,
                                     lightAlpha = 0.82f
@@ -2462,7 +2431,6 @@ private fun AddEditPayFlowTransactionDialog(
 @Composable
 private fun PaymentThreadBubbleCard(
     tx: PayFlowTransaction,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     blueSlate: Color,
@@ -2489,7 +2457,6 @@ private fun PaymentThreadBubbleCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .payFlowWalletCardSurface(
-                    backdrop = backdrop,
                     cornerRadius = 20.dp,
                     isDark = isDark,
                     isAmoled = isAmoled,

@@ -86,8 +86,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -286,8 +284,6 @@ fun LoginScreen(
         }
     }
 
-    // Non-cyclic closed background-only sibling backdrop captured for optical Liquid Glass cards/pills
-    val loginBackdrop = rememberLayerBackdrop()
     val fallbackBrush = remember(accentColor, isDarkLogin, isAmoledLogin) {
         getAppDimBackgroundBrush(accentColor = accentColor, isDark = isDarkLogin, isAmoled = isAmoledLogin)
     }
@@ -327,7 +323,6 @@ fun LoginScreen(
             when {
                 useRealGlass -> Modifier
                     .recordsLiquidGlass(
-                        backdrop = loginBackdrop,
                         shape = cardShape,
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
@@ -342,7 +337,6 @@ fun LoginScreen(
                     .border(0.9.dp, cardBorderBrush, cardShape)
                 isMaterialLook -> Modifier
                     .material3SoftBlurSurface(
-                        backdrop = loginBackdrop,
                         shape = cardShape,
                         blurRadius = 22.dp,
                         darkAlpha = if (isAmoledLogin) 0.84f else 0.76f,
@@ -364,14 +358,12 @@ fun LoginScreen(
             when {
                 useRealGlass -> Modifier
                     .recordsLiquidGlass(
-                        backdrop = loginBackdrop,
                         shape = pillShape,
                         area = LiquidGlassArea.NAV_AND_HEADER
                     )
                     .border(0.75.dp, cardBorderBrush, pillShape)
                 isMaterialLook -> Modifier
                     .material3SoftBlurSurface(
-                        backdrop = loginBackdrop,
                         shape = pillShape,
                         blurRadius = 16.dp,
                         darkAlpha = if (isAmoledLogin) 0.78f else 0.68f,
@@ -420,7 +412,6 @@ fun LoginScreen(
             when {
                 useRealGlass -> Modifier
                     .recordsLiquidGlass(
-                        backdrop = loginBackdrop,
                         shape = buttonShape,
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
@@ -444,9 +435,7 @@ fun LoginScreen(
     Box(modifier = modifier.fillMaxSize()) {
         // Closed background-only sibling captured by Liquid Glass cards & pills
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(loginBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -634,8 +623,7 @@ fun LoginScreen(
                                     if (useRealGlass) {
                                         Modifier
                                             .recordsLiquidGlass(
-                                                backdrop = loginBackdrop,
-                                                shape = RoundedCornerShape(28.dp),
+                                                                        shape = RoundedCornerShape(28.dp),
                                                 area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                                             )
                                             .border(1.dp, cardBorderBrush, RoundedCornerShape(28.dp))

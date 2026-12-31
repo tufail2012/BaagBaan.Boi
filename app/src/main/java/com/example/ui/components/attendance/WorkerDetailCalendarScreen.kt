@@ -99,8 +99,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -207,14 +205,6 @@ fun WorkerDetailCalendarScreen(
     )
 
     val hazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
-        {
-            drawRect(canvasBg)
-            drawContent()
-        }
-    }
-    val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -272,13 +262,11 @@ fun WorkerDetailCalendarScreen(
                 .fillMaxSize()
                 .background(if (workerWallpaperActive) Color.Transparent else canvasBg)
                 .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (workerWallpaperActive) Color.Transparent else canvasBg)
-                    .layerBackdrop(screenBackdrop)
             ) {
                 if (workerWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -320,8 +308,7 @@ fun WorkerDetailCalendarScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .attendanceWalletCardSurface(
-                                    backdrop = screenBackdrop,
-                                    cornerRadius = 26.dp,
+                                                                        cornerRadius = 26.dp,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     tintAccent = accentColor,
@@ -694,8 +681,7 @@ fun WorkerDetailCalendarScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .attendanceWalletCardSurface(
-                                    backdrop = screenBackdrop,
-                                    cornerRadius = 24.dp,
+                                                                        cornerRadius = 24.dp,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     tintAccent = accentColor,
@@ -1071,8 +1057,7 @@ fun WorkerDetailCalendarScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .attendanceWalletCardSurface(
-                                    backdrop = screenBackdrop,
-                                    cornerRadius = 24.dp,
+                                                                        cornerRadius = 24.dp,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     tintAccent = palette.halfDayColor,
@@ -1243,7 +1228,6 @@ fun WorkerDetailCalendarScreen(
             isCollapsed = isLargeTitleCollapsed,
             onBack = onNavigateBack,
             hazeState = hazeState,
-            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "worker_detail_back_button",

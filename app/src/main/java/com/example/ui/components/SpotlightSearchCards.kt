@@ -63,7 +63,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.components.backdrop.Backdrop
 
 /**
  * Smart Pre-Search Discovery layout shown when query is empty & filters are default.
@@ -74,7 +73,6 @@ internal fun SpotlightDiscoverySection(
     recentQueries: List<String>,
     discoveryData: SpotlightDiscoveryData,
     accentColor: Color,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     onSelectQuery: (String) -> Unit,
@@ -194,7 +192,6 @@ internal fun SpotlightDiscoverySection(
                             modifier = Modifier
                                 .weight(1f)
                                 .spotlightCardSurface(
-                                    backdrop = backdrop,
                                     shape = mediumShape,
                                     isDark = isDark,
                                     isAmoled = isAmoled
@@ -364,7 +361,6 @@ private fun DiscoveryTokenChip(
 internal fun SpotlightSummaryBar(
     summary: SpotlightSummary,
     accentColor: Color,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier
@@ -377,7 +373,6 @@ internal fun SpotlightSummaryBar(
         modifier = modifier
             .fillMaxWidth()
             .spotlightCardSurface(
-                backdrop = backdrop,
                 shape = shape,
                 isDark = isDark,
                 isAmoled = isAmoled
@@ -459,7 +454,6 @@ internal fun SpotlightResultCard(
     item: GlobalSearchResult,
     searchQuery: String,
     accentColor: Color,
-    backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     onCall: () -> Unit,
@@ -499,7 +493,6 @@ internal fun SpotlightResultCard(
         modifier = modifier
             .fillMaxWidth()
             .spotlightCardSurface(
-                backdrop = backdrop,
                 shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled

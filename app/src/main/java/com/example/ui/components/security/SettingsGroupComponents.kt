@@ -73,12 +73,9 @@ import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.expressivePressMorph
 
 val LocalWallpaperScreen = compositionLocalOf<WallpaperScreen?> { null }
-val LocalSettingsGlassBackdrop = compositionLocalOf<com.example.ui.components.backdrop.Backdrop?> { null }
 
 /**
- * Shared optical glass / frosted blur / flat surface modifier for Settings cards and sub-pages.
- * Samples [LocalSettingsGlassBackdrop] (which MUST be attached only to a strictly closed sibling
- * background Box holding PremiumGlassAmbientBackdrop — never an ancestor of the card itself).
+ * Shared glass / tonal / flat surface modifier for Settings cards and sub-pages.
  */
 @Composable
 fun Modifier.settingsLiquidGlassSurface(
@@ -87,15 +84,13 @@ fun Modifier.settingsLiquidGlassSurface(
     isAmoled: Boolean,
     area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS
 ): Modifier {
-    val backdrop = LocalSettingsGlassBackdrop.current
     val isMaterialLook = MaterialLookPreference.enabled
     val useRealLiquidGlass = LiquidGlassPreference.enabled &&
         !isMaterialLook &&
         isGlassSupported() &&
-        LiquidGlassScopePreferences.isEnabled(area) &&
-        backdrop != null
+        LiquidGlassScopePreferences.isEnabled(area)
 
-    if (useRealLiquidGlass && backdrop != null) {
+    if (useRealLiquidGlass) {
         val rimBrush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.72f),
@@ -107,7 +102,6 @@ fun Modifier.settingsLiquidGlassSurface(
             .clip(shape)
             .navLiquidGlass(
                 shape = shape,
-                backdrop = backdrop,
                 area = area
             )
             .border(width = 0.65.dp, brush = rimBrush, shape = shape)
@@ -116,10 +110,8 @@ fun Modifier.settingsLiquidGlassSurface(
     if (isMaterialLook) {
         val wpScreen = LocalWallpaperScreen.current
         val wpActive = wpScreen != null && isWallpaperActiveFor(wpScreen, isDark = isDark, isAmoled = isAmoled)
-        if (wpActive && backdrop != null) {
-            val kyantBackdrop = backdrop
+        if (wpActive) {
             return this.material3SoftBlurSurface(
-                backdrop = kyantBackdrop,
                 shape = shape,
                 blurRadius = 22.dp,
                 darkAlpha = 0.66f,

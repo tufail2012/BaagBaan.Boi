@@ -28,9 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -331,7 +328,6 @@ private val GLASS_SECTION_HEADER_SHAPE = RoundedCornerShape(percent = 50)
 @Composable
 fun GlassSectionHeaderLabel(
     text: String,
-    backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean = isAppInDarkMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
@@ -346,11 +342,11 @@ fun GlassSectionHeaderLabel(
         letterSpacing = 1.sp,
         modifier = modifier
             .clip(GLASS_SECTION_HEADER_SHAPE)
-            .liquidGlassNav(shape = GLASS_SECTION_HEADER_SHAPE, backdrop = backdrop)
+            .liquidGlassNav(shape = GLASS_SECTION_HEADER_SHAPE)
             .then(
                 if (com.example.ui.theme.MaterialLookPreference.enabled) {
                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, GLASS_SECTION_HEADER_SHAPE)
-                } else if (backdrop == null || !isGlassSupported()) {
+                } else if (!isGlassSupported()) {
                     if (hazeState != null) {
                         Modifier
                             .hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
@@ -366,21 +362,9 @@ fun GlassSectionHeaderLabel(
     )
 }
 
-const val SCROLL_GLASS_ENABLED = true   // kill switch: false disables scroll-content glass everywhere
-
-class ScrollGlassSource(
-    val scrollLayer: LayerBackdrop, // records ONLY the page's scrolling list, transparent (no opaque base)
-    val combined: Backdrop          // ambient backdrop first, scrollLayer on top
-)
-
-val LocalScrollGlassSource = staticCompositionLocalOf<ScrollGlassSource?> { null }
-
-/** Apply to the scrolling LazyColumn only. Never to a parent of the floating toggle. */
+/** No-op placeholder kept for scroll containers; `com.wexpa.liquidglass` uses the root host. */
 @Composable
-fun Modifier.scrollGlassSource(): Modifier {
-    val source = LocalScrollGlassSource.current ?: return this
-    return this.layerBackdrop(source.scrollLayer)
-}
+fun Modifier.scrollGlassSource(): Modifier = this
 
 
 
