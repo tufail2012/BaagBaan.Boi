@@ -3,7 +3,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -17,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -47,14 +47,18 @@ internal data class OpticalFuseNeighbor(
 internal fun rememberOpticalTouchModifier(
     enabled: Boolean = true
 ): Pair<Modifier, OpticalTouchState> {
-    if (!enabled) {
+    val context = LocalContext.current
+    val motionEnabled = enabled &&
+        !com.example.ui.animation.IosMotion.isReducedMotion(context) &&
+        com.example.ui.theme.DisplayPreferences.animationsEnabled
+    if (!motionEnabled) {
         return Modifier to OpticalTouchState()
     }
     val scope = rememberCoroutineScope()
     var touchPos by remember { mutableStateOf(Offset.Zero) }
     val amountAnim = remember { Animatable(0f) }
 
-    val gestureMod = Modifier.pointerInput(enabled) {
+    val gestureMod = Modifier.pointerInput(motionEnabled) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(pass = PointerEventPass.Initial)
@@ -64,14 +68,17 @@ internal fun rememberOpticalTouchModifier(
                     touchPos = activeChange.position
                     if (wasIdle) {
                         scope.launch {
-                            amountAnim.animateTo(1f, tween(durationMillis = 90))
+                            amountAnim.animateTo(
+                                1f,
+                                spring(dampingRatio = 0.68f, stiffness = 750f, visibilityThreshold = 0.001f)
+                            )
                         }
                     }
                 } else if (amountAnim.targetValue > 0f || amountAnim.value > 0.001f) {
                     scope.launch {
                         amountAnim.animateTo(
                             0f,
-                            spring(dampingRatio = 0.72f, stiffness = 420f, visibilityThreshold = 0.001f)
+                            spring(dampingRatio = 0.64f, stiffness = 360f, visibilityThreshold = 0.001f)
                         )
                     }
                 }
@@ -81,7 +88,7 @@ internal fun rememberOpticalTouchModifier(
 
     return gestureMod to OpticalTouchState(
         position = touchPos,
-        amount = amountAnim.value.coerceIn(0f, 1f)
+        amount = amountAnim.value.coerceIn(0f, 1.15f)
     )
 }
 

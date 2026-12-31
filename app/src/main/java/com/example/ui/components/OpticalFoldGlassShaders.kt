@@ -317,9 +317,12 @@ half4 main(float2 coord) {
 
     float2 local = p + halfSize;
     float2 touchDelta = local - uTouch;
-    float touchSigma = max(min(uSize.x, uSize.y), 1.0);
-    float touchFall = exp(-dot(touchDelta, touchDelta) / (touchSigma * touchSigma)) * clamp(uTouchAmt, 0.0, 1.0);
-    float2 pSample = p - touchDelta * (touchFall * 0.17);
+    float touchSigma = clamp(min(uSize.x, uSize.y) * 0.85, 42.0, 125.0);
+    float touchAmt = clamp(uTouchAmt, 0.0, 1.15);
+    float touchDist2 = dot(touchDelta, touchDelta);
+    float touchGauss = exp(-touchDist2 / (touchSigma * touchSigma));
+    float touchFall = touchGauss * touchAmt;
+    float2 pSample = p - touchDelta * (touchFall * 0.28);
 
     float d = sdShape(p, halfSize, uRadii);
     float depth = max(-d, 0.0);
@@ -398,7 +401,8 @@ half4 main(float2 coord) {
     float rimDark = clamp(1.0 - abs(depth - 1.5) / 1.5, 0.0, 1.0);
     col -= half3(half(rimDark * uEdgeShadow));
 
-    col += half3(half(touchFall * 0.06));
+    float bulgeRing = touchGauss * (1.0 - touchGauss) * 4.0 * touchAmt;
+    col += half3(half(touchFall * 0.09 + bulgeRing * 0.06));
 
     return half4(clamp(col, half3(0.0), half3(1.0)), 1.0);
 }

@@ -306,8 +306,10 @@ internal fun Modifier.opticalFoldLiquidGlass(
     touchState: OpticalTouchState? = null,
     fuseNeighbor: OpticalFuseNeighbor? = null
 ): Modifier {
-    val autoAttachTouch = touchState == null &&
-        (area == LiquidGlassArea.NAV_AND_HEADER || area == LiquidGlassArea.CONTROLS_AND_SLIDERS)
+    val autoAttachTouch = touchState == null && !isSheet && !isMenu &&
+        (area == LiquidGlassArea.NAV_AND_HEADER ||
+            area == LiquidGlassArea.CONTROLS_AND_SLIDERS ||
+            area == LiquidGlassArea.RECORDS_AND_CARDS)
     val (autoTouchMod, autoTouchState) = rememberOpticalTouchModifier(enabled = autoAttachTouch)
     val effectiveTouch = touchState ?: autoTouchState
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
@@ -568,7 +570,7 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
     val lightLen = hypot(lightX.toDouble(), lightY.toDouble()).toFloat().coerceAtLeast(0.001f)
     val safeTouchX = if (touchState.position.x.isFinite()) touchState.position.x * captureScale else 0f
     val safeTouchY = if (touchState.position.y.isFinite()) touchState.position.y * captureScale else 0f
-    val safeTouchAmt = if (touchState.amount.isFinite()) touchState.amount.coerceIn(0f, 1f) else 0f
+    val safeTouchAmt = if (touchState.amount.isFinite()) touchState.amount.coerceIn(0f, 1.15f) else 0f
     val fuseCx = if (fuseNeighbor != null && fuseNeighbor.centerX.isFinite()) fuseNeighbor.centerX * captureScale else 0f
     val fuseCy = if (fuseNeighbor != null && fuseNeighbor.centerY.isFinite()) fuseNeighbor.centerY * captureScale else 0f
     val fuseHw = if (fuseNeighbor != null && fuseNeighbor.halfWidth.isFinite()) fuseNeighbor.halfWidth * captureScale else 0f
