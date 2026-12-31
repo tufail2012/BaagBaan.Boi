@@ -93,7 +93,7 @@ data class SegmentedTabEntry(
 fun AgriSegmentedControl(
     selectedMode: Int, // 0 = New Entry, 1 = Records, 2 = Analytics etc.
     onModeSelected: (Int) -> Unit,
-    hazeState: HazeState,
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
     modifier: Modifier = Modifier,
     newEntryLabel: String = "New Entry",
     recordsLabel: String = "Records",
@@ -124,7 +124,7 @@ fun AgriSegmentedControl(
     options: List<String>,
     selectedIndex: Int,
     onOptionSelected: (Int) -> Unit,
-    hazeState: HazeState,
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     optionTestTags: List<String> = options.map { "segment_${it.lowercase().replace(' ', '_')}" },
@@ -158,7 +158,7 @@ fun LiquidGlassSegmentedSwitcher(
     items: List<SegmentedTabEntry>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    hazeState: HazeState,
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     barHeight: Dp = 42.dp,
@@ -574,7 +574,7 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
-    if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
+    if (!com.example.ui.theme.isRealGlassActive()) {
         val isDarkOrAmoled = isDark || isAmoled
         val bg = if (MaterialLookPreference.enabled) {
             MaterialTheme.colorScheme.secondaryContainer.copy(
@@ -625,18 +625,24 @@ fun Modifier.bubblyGlassCapsuleIndicator(
         )
         .clip(shape)
         .then(
-            if (hazeState != null) {
-                Modifier.hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        blurRadius = 14.dp,
-                        tints = listOf(
-                            HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
-                        ),
-                        backgroundColor = Color.Transparent
+            run {
+                val effectiveHaze = hazeState ?: LocalAppGlassHazeState.current
+                if (effectiveHaze != null) {
+                    Modifier.hazeEffect(
+                        state = effectiveHaze,
+                        style = HazeStyle(
+                            blurRadius = 14.dp,
+                            tints = listOf(
+                                HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
+                            ),
+                            backgroundColor = Color.Transparent
+                        )
                     )
-                )
-            } else Modifier
+                } else {
+                    logMissingHazeSource("bubblyGlassCapsuleIndicator")
+                    Modifier
+                }
+            }
         )
         .background(brush = surfaceGradient, shape = shape)
         .drawWithContent {

@@ -319,9 +319,7 @@ class MainActivity : FragmentActivity() {
                         animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                         label = "SheetPushBackProgress"
                     )
-                    val useShayannGlassHost =
-                        com.example.ui.theme.LiquidGlassPreference.enabled &&
-                            !com.example.ui.theme.MaterialLookPreference.enabled
+                    val useShayannGlassHost = com.example.ui.theme.isRealGlassActive()
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
                         com.example.ui.components.LocalInWindowGlassHostAvailable provides useShayannGlassHost,

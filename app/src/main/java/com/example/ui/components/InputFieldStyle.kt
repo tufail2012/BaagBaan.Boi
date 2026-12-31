@@ -1391,8 +1391,13 @@ fun Modifier.glassCardBackground(
         }
         .clip(effectiveShape)
         .then(
-            if (effectiveHazeState != null) {
-                Modifier.hazeEffect(state = effectiveHazeState, style = hazeStyle)
+            if (com.example.ui.theme.isRealGlassActive()) {
+                if (effectiveHazeState != null) {
+                    Modifier.hazeEffect(state = effectiveHazeState, style = hazeStyle)
+                } else {
+                    logMissingHazeSource("InputFieldStyle.fieldBox")
+                    Modifier
+                }
             } else {
                 Modifier
             }
@@ -1641,15 +1646,18 @@ fun PaymentStatusSelector(
                     )
             } else {
                 val base = Modifier.clip(buttonShape)
-                if (isGlassSupported()) {
+                if (com.example.ui.theme.isRealGlassActive() && isGlassSupported()) {
                     base.liquidGlassNav(shape = buttonShape)
-                } else if (hazeState != null) {
+                } else if (com.example.ui.theme.isRealGlassActive() && hazeState != null) {
                     val fallbackTint = if (isDark) Color(0xFF1E2026) else Color(0xFFFFFFFF)
                     base.hazeEffect(
                         state = hazeState,
                         style = HazeMaterials.regular(fallbackTint)
                     )
                 } else {
+                    if (com.example.ui.theme.isRealGlassActive() && hazeState == null) {
+                        logMissingHazeSource("InputFieldStyle.button")
+                    }
                     base.background(
                         brush = Brush.verticalGradient(
                             colors = if (isDark) {
@@ -1792,18 +1800,26 @@ fun Modifier.bubbleDropletPillIndicator(
         .clip(shape)
         // backdrop-filter: blur(14px)
         .then(
-            if (hazeState != null) {
-                Modifier.hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        blurRadius = 14.dp,
-                        tints = listOf(
-                            HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
-                        ),
-                        backgroundColor = Color.Transparent
+            if (com.example.ui.theme.isRealGlassActive()) {
+                val resolvedHaze = hazeState ?: LocalAppGlassHazeState.current
+                if (resolvedHaze != null) {
+                    Modifier.hazeEffect(
+                        state = resolvedHaze,
+                        style = HazeStyle(
+                            blurRadius = 14.dp,
+                            tints = listOf(
+                                HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
+                            ),
+                            backgroundColor = Color.Transparent
+                        )
                     )
-                )
-            } else Modifier
+                } else {
+                    logMissingHazeSource("bubbleDropletPillIndicator")
+                    Modifier
+                }
+            } else {
+                Modifier
+            }
         )
         // Surface Gradient
         .background(
@@ -1912,16 +1928,24 @@ fun FrostedCircleActionButton(
             )
             .clip(CircleShape)
             .then(
-                if (hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            blurRadius = 10.dp,
-                            tints = listOf(HazeTint(color = tint.copy(alpha = 0.04f))),
-                            backgroundColor = Color.Transparent
+                if (com.example.ui.theme.isRealGlassActive()) {
+                    val resolvedHaze = hazeState ?: LocalAppGlassHazeState.current
+                    if (resolvedHaze != null) {
+                        Modifier.hazeEffect(
+                            state = resolvedHaze,
+                            style = HazeStyle(
+                                blurRadius = 10.dp,
+                                tints = listOf(HazeTint(color = tint.copy(alpha = 0.04f))),
+                                backgroundColor = Color.Transparent
+                            )
                         )
-                    )
-                } else Modifier
+                    } else {
+                        logMissingHazeSource("InputFieldStyle.circleIcon")
+                        Modifier
+                    }
+                } else {
+                    Modifier
+                }
             )
             .background(
                 brush = Brush.verticalGradient(

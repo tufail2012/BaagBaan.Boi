@@ -210,20 +210,27 @@ fun SearchBarWithStatusFilter(
                             )
                             .clip(capsuleShape)
                             .then(
-                                if (hazeState != null) {
-                                    Modifier.hazeEffect(
-                                        state = hazeState,
-                                        style = dev.chrisbanes.haze.HazeStyle(
-                                            blurRadius = 12.dp,
-                                            tints = listOf(
-                                                dev.chrisbanes.haze.HazeTint(
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                                )
-                                            ),
-                                            backgroundColor = Color.Transparent
+                                if (com.example.ui.theme.isRealGlassActive()) {
+                                    if (hazeState != null) {
+                                        Modifier.hazeEffect(
+                                            state = hazeState,
+                                            style = dev.chrisbanes.haze.HazeStyle(
+                                                blurRadius = 12.dp,
+                                                tints = listOf(
+                                                    dev.chrisbanes.haze.HazeTint(
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                                    )
+                                                ),
+                                                backgroundColor = Color.Transparent
+                                            )
                                         )
-                                    )
-                                } else Modifier
+                                    } else {
+                                        logMissingHazeSource("SearchBarWithStatusFilter.inline")
+                                        Modifier
+                                    }
+                                } else {
+                                    Modifier
+                                }
                             )
                             .background(searchBgBrush, shape = capsuleShape)
                             .border(BorderStroke(1.dp, searchRimBrush), shape = capsuleShape)
@@ -646,20 +653,27 @@ private fun Modifier.filterPillSurface(
             )
             .clip(shape)
             .then(
-                if (hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = dev.chrisbanes.haze.HazeStyle(
-                            blurRadius = 12.dp,
-                            tints = listOf(
-                                dev.chrisbanes.haze.HazeTint(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                )
-                            ),
-                            backgroundColor = Color.Transparent
+                if (com.example.ui.theme.isRealGlassActive()) {
+                    if (hazeState != null) {
+                        Modifier.hazeEffect(
+                            state = hazeState,
+                            style = dev.chrisbanes.haze.HazeStyle(
+                                blurRadius = 12.dp,
+                                tints = listOf(
+                                    dev.chrisbanes.haze.HazeTint(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                    )
+                                ),
+                                backgroundColor = Color.Transparent
+                            )
                         )
-                    )
-                } else Modifier
+                    } else {
+                        logMissingHazeSource("SearchBarWithStatusFilter.filterChip")
+                        Modifier
+                    }
+                } else {
+                    Modifier
+                }
             )
             .background(fallbackBgBrush, shape = shape)
             .border(
@@ -1275,9 +1289,16 @@ fun FloatingRecordsScrollToTopButton(
         else -> Modifier
             .clip(CircleShape)
             .then(
-                if (hazeState != null && LiquidGlassPreference.enabled) {
-                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thin())
-                } else Modifier
+                if (com.example.ui.theme.isRealGlassActive()) {
+                    if (hazeState != null) {
+                        Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thin())
+                    } else {
+                        logMissingHazeSource("SearchBarWithStatusFilter.actionCircle")
+                        Modifier
+                    }
+                } else {
+                    Modifier
+                }
             )
             .background(
                 if (isAmoled) Color(0xFF1A1A1E)

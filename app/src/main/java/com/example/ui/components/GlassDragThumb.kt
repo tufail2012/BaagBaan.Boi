@@ -269,7 +269,9 @@ internal fun BoxScope.GlassDragThumb(
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-    val useGlassThumb = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
+    val useGlassThumb = com.example.ui.theme.isRealGlassActive() &&
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current
 
     Box(
         modifier = modifier

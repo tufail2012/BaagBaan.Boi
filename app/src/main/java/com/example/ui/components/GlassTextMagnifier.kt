@@ -199,8 +199,9 @@ fun GlassTextMagnifierOverlay(
     modifier: Modifier = Modifier
 ) {
     val config = LocalLiquidGlassConfig.current
-    val enabled = LiquidGlassPreference.enabled &&
-        !MaterialLookPreference.enabled &&
+    val hasGlassHost = LocalInWindowGlassHostAvailable.current
+    val enabled = com.example.ui.theme.isRealGlassActive() &&
+        hasGlassHost &&
         config.glassTextMagnifierEnabled
 
     LaunchedEffect(enabled) {
@@ -308,7 +309,11 @@ fun GlassTextMagnifierOverlay(
                     ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.16f)
                 )
         ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && animAlpha.value > 0.85f) {
+            if (enabled &&
+                isGlassSupported() &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                animAlpha.value > 0.85f
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

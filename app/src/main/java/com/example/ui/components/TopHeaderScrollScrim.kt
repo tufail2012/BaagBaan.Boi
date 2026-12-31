@@ -99,7 +99,10 @@ fun TopHeaderScrollScrim(
         label = "TopHeaderScrollScrimAlpha"
     )
 
-    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled && !isMaterialLook
+    val isLiquidGlass = com.example.ui.theme.isRealGlassActive()
+    if (isLiquidGlass && effectiveHazeState == null) {
+        logMissingHazeSource("TopHeaderScrollScrim")
+    }
     val useProgressiveBlur = effectiveHazeState != null &&
         (isMaterialLook || isLiquidGlass) &&
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S

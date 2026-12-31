@@ -415,7 +415,7 @@ fun AgriCropMainScreen(
     }
 
     CompositionLocalProvider(
-        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null),
         LocalMorphMenuOverlayController provides morphMenuOverlayController,
         com.example.ui.animation.LocalRecordCardMorphController provides recordCardMorphController,
         LocalBottomBarMorphController provides bottomBarMorphController,
@@ -998,7 +998,7 @@ fun AgriCropMainScreen(
                 }
 
                 CompositionLocalProvider(
-                    com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState)
+                    com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
                 ) {
                     var isHeaderBlurActive by remember { mutableStateOf(false) }
                     LaunchedEffect(pagerState.currentPage) {
@@ -1042,7 +1042,7 @@ fun AgriCropMainScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .then(
-                                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
                                                 Modifier.hazeSource(state = hazeState)
                                             } else {
                                                 Modifier

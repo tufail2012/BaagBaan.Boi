@@ -5309,10 +5309,11 @@ private fun Modifier.formLiquidGlassContainer(
         .clip(shape)
         .liquidGlassNav(shape = shape)
         .then(
-            if (!isGlassSupported()) {
+            if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
                 } else {
+                    logMissingHazeSource("FarmerFormScreen.formLiquidGlassContainer")
                     Modifier.background(
                         if (isDark) Color(0xFF16181D).copy(alpha = 0.70f) else Color(0xFFF8FAFC).copy(alpha = 0.85f),
                         shape

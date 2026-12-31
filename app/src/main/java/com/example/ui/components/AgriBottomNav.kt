@@ -170,12 +170,14 @@ fun AgriBottomNav(
     val config = LocalLiquidGlassConfig.current
     val navGlassEnabled = config.navBarGlassEnabled &&
         com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
-        !isMaterialLook &&
+        com.example.ui.theme.isRealGlassActive() &&
         !isPureFlat
     val showLabels = true
     val indicatorStyle = DisplayPreferences.navIndicatorStyle
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
-    val useGlass = navGlassEnabled && isGlassSupported()
+    val useGlass = navGlassEnabled &&
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current
     val selectedTabColor = resolvedAccent
     val selectedLabelColor = resolvedAccent
     val unselectedColor = if (isDark || isAmoled) Color.White else Color.Black

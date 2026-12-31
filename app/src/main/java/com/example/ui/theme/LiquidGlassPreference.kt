@@ -44,3 +44,11 @@ object LiquidGlassPreference {
         }
     }
 }
+
+/**
+ * Single source-of-truth gate for real Liquid Glass rendering.
+ * True only when Liquid Glass is enabled and Material Look is disabled.
+ */
+fun isRealGlassActive(): Boolean =
+    LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
+

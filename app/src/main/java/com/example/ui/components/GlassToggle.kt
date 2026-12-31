@@ -124,8 +124,9 @@ fun GlassToggle(
     }
 
     val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        LiquidGlassPreference.enabled &&
-        !MaterialLookPreference.enabled &&
+        com.example.ui.theme.isRealGlassActive() &&
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.CONTROLS_AND_SLIDERS) &&
         !skipMotion
 

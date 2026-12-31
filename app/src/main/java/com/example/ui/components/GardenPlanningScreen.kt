@@ -515,12 +515,15 @@ fun GardenPlanningScreen(
         )
     }
 
-    val fallbackHazeState = remember { HazeState() }
-    val effectiveHazeState = hazeState ?: fallbackHazeState
     val hasParentHazeSource = LocalAppGlassHazeState.current != null
-    val useLiquidGlassGarden = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && isGlassSupported()
+    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
+        logMissingHazeSource("GardenPlanningScreen")
+    }
 
-    CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) effectiveHazeState else null)
+    ) {
         Surface(
             modifier = modifier.fillMaxSize(),
             color = if (showHeader) MaterialTheme.colorScheme.background else Color.Transparent
@@ -529,7 +532,11 @@ fun GardenPlanningScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (showHeader && !useLiquidGlassGarden && !hasParentHazeSource) {
+                        if (showHeader &&
+                            effectiveHazeState != null &&
+                            (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) &&
+                            !hasParentHazeSource
+                        ) {
                             Modifier.hazeSource(state = effectiveHazeState)
                         } else {
                             Modifier
@@ -665,10 +672,11 @@ private fun Modifier.formLiquidGlassContainer(
         .clip(shape)
         .liquidGlassNav(shape = shape)
         .then(
-            if (!isGlassSupported()) {
+            if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
                 } else {
+                    logMissingHazeSource("GardenPlanning.formLiquidGlassContainer")
                     Modifier.background(
                         if (isDark) Color(0xFF16181D).copy(alpha = 0.70f) else Color(0xFFF8FAFC).copy(alpha = 0.85f),
                         shape
@@ -768,8 +776,10 @@ fun GardenPlanningFormTab(
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
     val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
     val kineticTextColor = matteStudioPrimaryText(isDark)
-    val fallbackHaze = remember { HazeState() }
-    val effectiveHaze = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHaze
+    val effectiveHaze = hazeState ?: LocalAppGlassHazeState.current
+    if (effectiveHaze == null && com.example.ui.theme.isRealGlassActive()) {
+        logMissingHazeSource("GardenPlanningFormTab")
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -3176,8 +3186,10 @@ fun GardenPlanningRecordsTab(
     val allEntriesList by viewModel.allEntries.collectAsState(initial = emptyList())
     val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
-    val fallbackHazeState = remember { HazeState() }
-    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHazeState
+    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
+        logMissingHazeSource("GardenPlanningRecordsTab")
+    }
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
@@ -7671,14 +7683,20 @@ fun GardenBookingRecordDetailDialog(
                                         popupShape
                                     )
                                 else -> Modifier
-                                    .hazeEffect(
-                                        state = detailHazeState,
-                                        style = HazeStyle(
-                                            backgroundColor = Color.Transparent,
-                                            blurRadius = 20.dp,
-                                            tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
-                                            noiseFactor = 0.04f
-                                        )
+                                    .then(
+                                        if (com.example.ui.theme.isRealGlassActive()) {
+                                            Modifier.hazeEffect(
+                                                state = detailHazeState,
+                                                style = HazeStyle(
+                                                    backgroundColor = Color.Transparent,
+                                                    blurRadius = 20.dp,
+                                                    tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
+                                                    noiseFactor = 0.04f
+                                                )
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     .background(receiptFallbackFill, popupShape)
                                     .border(

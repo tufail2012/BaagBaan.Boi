@@ -2235,8 +2235,12 @@ internal fun WheelActiveOpticalLens(
     if (lensProgress <= 0.01f) return
 
     val darkSurface = isDark || isAmoled
+    val realGlassLens = glassActive &&
+        com.example.ui.theme.isRealGlassActive() &&
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current
     val lensTint = Color.White.copy(alpha = 0.06f * lensProgress)
-    val rimColor = if (glassActive) {
+    val rimColor = if (realGlassLens) {
         Color.White.copy(alpha = (if (darkSurface) 0.28f else 0.72f) * lensProgress)
     } else {
         (accentBorderColor ?: Color.White).copy(alpha = 0.48f * lensProgress)
@@ -2249,7 +2253,7 @@ internal fun WheelActiveOpticalLens(
                 scaleY = 1f + 0.035f * lensProgress
             }
             .then(
-                if (glassActive) {
+                if (realGlassLens) {
                     Modifier
                         .shadow(
                             elevation = (10f * lensProgress).dp,
@@ -2273,7 +2277,7 @@ internal fun WheelActiveOpticalLens(
                 }
             )
             .border(
-                width = if (glassActive) 0.85.dp else 1.25.dp,
+                width = if (realGlassLens) 0.85.dp else 1.25.dp,
                 color = rimColor,
                 shape = shape
             )

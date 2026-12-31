@@ -132,7 +132,10 @@ fun Modifier.recordsDropdownLiquidGlass(
         .then(
             if (hazeState != null) {
                 Modifier.hazeEffect(state = hazeState, style = hazeStyle)
-            } else Modifier
+            } else {
+                logMissingHazeSource("recordsDropdownLiquidGlass")
+                Modifier
+            }
         )
         .background(
             color = surfaceTintColor.copy(alpha = if (isAmoled) 0.55f else if (isDark) 0.48f else 0.55f),

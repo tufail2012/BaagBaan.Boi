@@ -192,14 +192,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val isLightMode = !isDarkOrAmoled
     val lightDarkEdgesActive = isLightMode &&
-        LiquidGlassPreference.enabled &&
-        !MaterialLookPreference.enabled &&
+        com.example.ui.theme.isRealGlassActive() &&
         config.ios27DarkEdgesEnabled
 
-    val useWexpaGlass = LiquidGlassPreference.enabled &&
-        !MaterialLookPreference.enabled &&
+    val useWexpaGlass = com.example.ui.theme.isRealGlassActive() &&
         !isMenu &&
-        isGlassSupported()
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current
 
     if (useWexpaGlass) {
         // Scrolling cards, form sections, and input fields MUST render in-place (never hoisted

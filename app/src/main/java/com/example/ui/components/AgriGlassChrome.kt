@@ -41,6 +41,15 @@ import dev.chrisbanes.haze.materials.HazeMaterials
  */
 val LocalAppGlassHazeState = compositionLocalOf<HazeState?> { null }
 
+private val loggedMissingHazeConsumers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+/** Logs a missing HazeState/hazeSource once per consumer in debug builds under tag "GlassWiring". */
+internal fun logMissingHazeSource(consumer: String) {
+    if (com.example.BuildConfig.DEBUG && loggedMissingHazeConsumers.add(consumer)) {
+        android.util.Log.w("GlassWiring", "Missing hazeSource/HazeState for $consumer")
+    }
+}
+
 /**
  * Clean flat default page background aligned with the active Material 3 palette:
  * Color.Black in AMOLED mode and MaterialTheme.colorScheme.background otherwise.
@@ -55,8 +64,12 @@ fun DynamicPatternedLiquidBackground(
     scrollOffset: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val fallbackHazeState = remember { HazeState() }
-    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHazeState
+    val parentHazeState = hazeState ?: LocalAppGlassHazeState.current
+    val realGlass = com.example.ui.theme.isRealGlassActive()
+    val effectiveHazeState = parentHazeState
+    if (realGlass && effectiveHazeState == null) {
+        logMissingHazeSource("DynamicPatternedLiquidBackground")
+    }
     val isAmoled = isAppInAmoledMode()
     val solidBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
@@ -65,13 +78,17 @@ fun DynamicPatternedLiquidBackground(
             .fillMaxSize()
             .background(solidBg)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(state = effectiveHazeState)
-        )
+        if (effectiveHazeState != null && (realGlass || hazeState != null)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = effectiveHazeState)
+            )
+        }
 
-        CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
+        CompositionLocalProvider(
+            LocalAppGlassHazeState provides (if (realGlass) effectiveHazeState else null)
+        ) {
             content()
         }
     }
@@ -89,13 +106,16 @@ fun Modifier.frostedLiquidGlassSurface(
     isAmoled: Boolean = isAppInAmoledMode(),
     elevation: Dp = 1.dp
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+    if (!com.example.ui.theme.isRealGlassActive()) {
         return this
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer, shape)
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
     }
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    if (effectiveHazeState == null) {
+        logMissingHazeSource("frostedLiquidGlassSurface")
+    }
 
     val hazeStyle = remember(isDark, isAmoled) {
         HazeStyle(
@@ -216,13 +236,16 @@ fun Modifier.frostedGlassChrome(
     highlightStrength: Float = 0f,
     innerDepthStrength: Float = 0f
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+    if (!com.example.ui.theme.isRealGlassActive()) {
         return this
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
     }
     val hazeState = LocalAppGlassHazeState.current
+    if (hazeState == null) {
+        logMissingHazeSource("frostedGlassChrome")
+    }
 
     val bgBrush = if (isDark || isAmoled) {
         if (isAmoled) {
@@ -346,12 +369,13 @@ fun GlassSectionHeaderLabel(
             .then(
                 if (com.example.ui.theme.MaterialLookPreference.enabled) {
                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, GLASS_SECTION_HEADER_SHAPE)
-                } else if (!isGlassSupported()) {
+                } else if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                     if (hazeState != null) {
                         Modifier
                             .hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
                             .glassEdge(GLASS_SECTION_HEADER_SHAPE)
                     } else {
+                        logMissingHazeSource("GlassSectionHeaderLabel")
                         Modifier
                     }
                 } else {

@@ -180,7 +180,7 @@ fun AgriHeader(
     onLogout: () -> Unit = {},
     onManualSync: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
-    hazeState: HazeState,
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
     isScrolling: Boolean = false,
     scrollOffset: Float = 0f,
     modifier: Modifier = Modifier
@@ -501,7 +501,7 @@ fun AgriHeader(
                     val islandBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
                         alpha = if (isDark) 0.35f else 0.45f
                     )
-                    if (supportsBlur) {
+                    if (supportsBlur && hazeState != null) {
                         Modifier
                             .clip(headerShape)
                             .hazeEffect(
@@ -864,7 +864,7 @@ fun AgriHeader(
                             val headerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
                                 alpha = if (isDark) 0.35f else 0.45f
                             )
-                            if (supportsBlur) {
+                            if (supportsBlur && hazeState != null) {
                                 Modifier
                                     .clip(headerPillShape)
                                     .hazeEffect(
@@ -1764,7 +1764,7 @@ fun Modifier.frostedLiquidGlassMenuBackground(
     accentColor: Color = Color(0xFF10B981),
     shape: Shape = RoundedCornerShape(22.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
+    if (!com.example.ui.theme.isRealGlassActive()) {
         val solidBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
         return this
             .clip(shape)
@@ -1877,8 +1877,7 @@ fun Modifier.frostedLiquidGlassMenuItem(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     shape: Shape = RoundedCornerShape(14.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled ||
-        !LiquidGlassPreference.enabled ||
+    if (!com.example.ui.theme.isRealGlassActive() ||
         !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
         )
@@ -1954,6 +1953,7 @@ fun Modifier.frostedLiquidGlassMenuItem(
             if (hazeState != null && hazeStyle != null) {
                 Modifier.hazeEffect(state = hazeState, style = hazeStyle)
             } else {
+                logMissingHazeSource("frostedLiquidGlassMenuItem")
                 Modifier
             }
         )
@@ -2011,7 +2011,7 @@ fun Modifier.profileMenuLiquidGlass(
         )
     )
 
-    if (!LiquidGlassPreference.enabled ||
+    if (!com.example.ui.theme.isRealGlassActive() ||
         !isGlassSupported() ||
         !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
@@ -2045,6 +2045,7 @@ fun Modifier.profileMenuLiquidGlass(
                 )
                 baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
             } else {
+                logMissingHazeSource("profileMenuLiquidGlass.liquid")
                 baseModifier.background(tintColor, shape)
             }
         }
@@ -2058,6 +2059,7 @@ fun Modifier.profileMenuLiquidGlass(
                 )
                 baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
             } else {
+                logMissingHazeSource("profileMenuLiquidGlass.blur")
                 baseModifier
             }
         }

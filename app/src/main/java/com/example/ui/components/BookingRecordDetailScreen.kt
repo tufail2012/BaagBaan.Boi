@@ -1469,14 +1469,20 @@ fun BookingRecordDetailDialog(
                                         popupShape
                                     )
                                 else -> Modifier
-                                    .hazeEffect(
-                                        state = detailHazeState,
-                                        style = HazeStyle(
-                                            backgroundColor = Color.Transparent,
-                                            blurRadius = 20.dp,
-                                            tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
-                                            noiseFactor = 0.04f
-                                        )
+                                    .then(
+                                        if (com.example.ui.theme.isRealGlassActive()) {
+                                            Modifier.hazeEffect(
+                                                state = detailHazeState,
+                                                style = HazeStyle(
+                                                    backgroundColor = Color.Transparent,
+                                                    blurRadius = 20.dp,
+                                                    tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
+                                                    noiseFactor = 0.04f
+                                                )
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     .background(receiptFallbackFill, popupShape)
                                     .border(

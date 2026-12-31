@@ -328,7 +328,10 @@ internal fun PaymentsTabHeroCard(
                     )
                 }
             }
-            val effectiveHaze = hazeState ?: remember { HazeState() }
+            val effectiveHaze = hazeState ?: com.example.ui.components.LocalAppGlassHazeState.current
+            if (effectiveHaze == null && com.example.ui.theme.isRealGlassActive()) {
+                com.example.ui.components.logMissingHazeSource("PayFlowPaymentsHeroCard")
+            }
             LiquidGlassSegmentedSwitcher(
                 items = periodEntries,
                 selectedIndex = selectedPeriod.ordinal,
@@ -851,7 +854,10 @@ internal fun UdhaarTabHeroCard(
                         )
                     }
                 }
-                val effectiveHaze = hazeState ?: remember { HazeState() }
+                val effectiveHaze = hazeState ?: com.example.ui.components.LocalAppGlassHazeState.current
+                if (effectiveHaze == null && com.example.ui.theme.isRealGlassActive()) {
+                    com.example.ui.components.logMissingHazeSource("PayFlowUdhaarHeroCard")
+                }
                 LiquidGlassSegmentedSwitcher(
                     items = periodEntries,
                     selectedIndex = selectedPeriod.ordinal,

@@ -118,8 +118,10 @@ fun AgriDashboardScreen(
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
-    val fallbackHazeState = remember { HazeState() }
-    val effectiveHazeState = hazeState ?: fallbackHazeState
+    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
+        logMissingHazeSource("AgriDashboardScreen")
+    }
     val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
     listState.rememberScrollHapticFeedback()
@@ -280,7 +282,15 @@ fun AgriDashboardScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = effectiveHazeState)
+                .then(
+                    if (effectiveHazeState != null &&
+                        (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())
+                    ) {
+                        Modifier.hazeSource(state = effectiveHazeState)
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             // Childless sibling background
             Box(

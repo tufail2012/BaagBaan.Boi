@@ -225,8 +225,10 @@ fun FarmerRecordsScreen(
     onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {}
 ) {
     val rawHazeState = hazeState ?: LocalAppGlassHazeState.current
-    val fallbackHazeState = remember { HazeState() }
-    val effectiveHazeState = rawHazeState ?: fallbackHazeState
+    val effectiveHazeState = rawHazeState
+    if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
+        logMissingHazeSource("FarmerRecordsScreen")
+    }
     val density = LocalDensity.current
     val context = LocalContext.current
     val haptics = rememberHaptics()

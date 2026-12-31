@@ -109,6 +109,10 @@ internal fun GlassSelectionPill(
     val isLiftedLens = liftAmount > 0.05f
     val restingTint = tintColor.copy(alpha = (tintColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
 
+    val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
+        isGlassSupported() &&
+        LocalInWindowGlassHostAvailable.current
+
     Box(
         modifier
             .graphicsLayer {
@@ -116,7 +120,7 @@ internal fun GlassSelectionPill(
                 scaleY = motion.squashScaleY
             }
             .then(
-                if (isLiftedLens && isLiquid) {
+                if (isLiftedLens && isLiquid && canRenderRealGlass) {
                     Modifier
                         .shadow(
                             elevation = (6f * liftAmount).dp,
