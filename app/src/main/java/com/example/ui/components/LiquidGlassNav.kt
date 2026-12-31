@@ -68,7 +68,8 @@ fun glassIndicatorColor(): Color =
 fun Modifier.liquidGlassNav(
     shape: CornerBasedShape,
     isMenu: Boolean = false,
-    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
+    allowOverlayGlass: Boolean = false
 ): Modifier {
     val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
     val areaDisabled = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)
@@ -88,6 +89,7 @@ fun Modifier.liquidGlassNav(
     return this.navLiquidGlass(
         shape = shape,
         isMenu = isMenu,
-        area = area
+        area = area,
+        allowOverlayGlass = allowOverlayGlass
     )
 }

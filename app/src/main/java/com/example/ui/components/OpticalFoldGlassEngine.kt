@@ -184,6 +184,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
     isSheet: Boolean = false,
+    allowOverlayGlass: Boolean = true,
     touchState: OpticalTouchState? = null,
     fuseNeighbor: OpticalFuseNeighbor? = null
 ): Modifier {
@@ -202,7 +203,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
         // Scrolling cards, form sections, and input fields MUST render in-place (never hoisted
         // into LiquidGlassTheme's root overlay) so input text stays razor-sharp and pager/tab
         // animations stay locked cleanly inside their own containers.
-        if (area == LiquidGlassArea.RECORDS_AND_CARDS && !isSheet) {
+        val useInPlaceSurface = !isSheet && (
+            !allowOverlayGlass ||
+                area == LiquidGlassArea.RECORDS_AND_CARDS ||
+                area == LiquidGlassArea.NEW_ENTRY_FORMS ||
+                area == LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
+        if (useInPlaceSurface) {
             val cardSurfaceColor = if (isDarkOrAmoled) {
                 Color(0xFF161A22).copy(alpha = if (isAppInAmoledMode()) 0.78f else 0.72f)
             } else {

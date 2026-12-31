@@ -130,7 +130,8 @@ internal fun Modifier.appLockGlassSurface(
                 .liquidGlassNav(
                     shape = shape,
                     isMenu = isMenu,
-                    area = area
+                    area = area,
+                    allowOverlayGlass = true
                 )
                 .border(width = if (accentBorder != null) 1.25.dp else 0.85.dp, brush = rimBrush, shape = shape)
         }

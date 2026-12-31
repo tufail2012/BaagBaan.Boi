@@ -63,8 +63,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.ExpressiveSprings
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -408,13 +406,28 @@ internal fun RealGlassPillBar(
             .fillMaxWidth()
             .height(barHeight)
     ) {
-        val segmentedGlass = remember(config.surfaceTintColor, config.surfaceOpacity) {
-            val base = WexpaGlass.Clear
-            if (config.surfaceTintColor != Color.Unspecified &&
+        val inPlaceTrackFill = remember(
+            isDark,
+            isAmoled,
+            config.surfaceTintColor,
+            config.surfaceOpacity,
+            com.example.ui.theme.LiquidGlassSettings.surfaceTintColor
+        ) {
+            val base = when {
+                isAmoled -> Color(0xFF141416).copy(alpha = 0.80f)
+                isDark -> Color(0xFF1C222D).copy(alpha = 0.72f)
+                else -> Color.White.copy(alpha = 0.72f)
+            }
+            val hasCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
+                config.surfaceTintColor != Color.Unspecified &&
                 config.surfaceTintColor.alpha > 0f &&
                 config.surfaceOpacity > 0.01f
-            ) {
-                base.tint(config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f)))
+            if (hasCustomTint) {
+                androidx.compose.ui.graphics.lerp(
+                    base,
+                    config.surfaceTintColor.copy(alpha = base.alpha),
+                    (config.surfaceOpacity * 0.35f).coerceIn(0f, 0.35f)
+                )
             } else {
                 base
             }
@@ -426,7 +439,7 @@ internal fun RealGlassPillBar(
                 .then(
                     when {
                         useGlass -> Modifier
-                            .glassEffect(segmentedGlass, pillShape)
+                            .background(inPlaceTrackFill, pillShape)
                             .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
                         isMaterialLook -> Modifier.material3SoftBlurSurface(
                             shape = pillShape,

@@ -308,7 +308,7 @@ fun GlassTextMagnifierOverlay(
                     ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.16f)
                 )
         ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && animAlpha.value > 0.85f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -316,7 +316,7 @@ fun GlassTextMagnifierOverlay(
                         .border(0.85.dp, rimBrush, loupeShape)
                 )
             } else {
-                // Clean frosted capsule fallback for API 26–32
+                // Clean translucent specular capsule for API 26–32 and during fade-in/fade-out
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()

@@ -1966,13 +1966,28 @@ internal fun <T> SegmentedLiquidGlassPill(
         flatThumbColor
     }
 
-    val segmentedGlass = remember(config.surfaceTintColor, config.surfaceOpacity) {
-        val base = WexpaGlass.Clear
-        if (config.surfaceTintColor != Color.Unspecified &&
+    val inPlaceTrackFill = remember(
+        isDark,
+        isAmoled,
+        config.surfaceTintColor,
+        config.surfaceOpacity,
+        com.example.ui.theme.LiquidGlassSettings.surfaceTintColor
+    ) {
+        val base = when {
+            isAmoled -> Color(0xFF141416).copy(alpha = 0.80f)
+            isDark -> Color(0xFF1C222D).copy(alpha = 0.72f)
+            else -> Color.White.copy(alpha = 0.72f)
+        }
+        val hasCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
+            config.surfaceTintColor != Color.Unspecified &&
             config.surfaceTintColor.alpha > 0f &&
             config.surfaceOpacity > 0.01f
-        ) {
-            base.tint(config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f)))
+        if (hasCustomTint) {
+            androidx.compose.ui.graphics.lerp(
+                base,
+                config.surfaceTintColor.copy(alpha = base.alpha),
+                (config.surfaceOpacity * 0.35f).coerceIn(0f, 0.35f)
+            )
         } else {
             base
         }
@@ -1990,7 +2005,9 @@ internal fun <T> SegmentedLiquidGlassPill(
                 .clip(capsuleShape)
                 .then(
                     if (glassActive) {
-                        Modifier.glassEffect(segmentedGlass, capsuleShape)
+                        Modifier
+                            .background(inPlaceTrackFill, capsuleShape)
+                            .glassEdge(capsuleShape, LiquidGlassArea.NAV_AND_HEADER)
                     } else {
                         Modifier
                             .background(trackColor, capsuleShape)
@@ -2241,7 +2258,14 @@ internal fun WheelActiveOpticalLens(
                             ambientColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress),
                             spotColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
                         )
-                        .glassEffect(WexpaGlass.Clear.tint(lensTint), shape)
+                        .glassEffect(
+                            if (com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0) {
+                                WexpaGlass.Clear.tint(lensTint)
+                            } else {
+                                WexpaGlass.Clear
+                            },
+                            shape
+                        )
                 } else {
                     Modifier
                         .clip(shape)

@@ -220,7 +220,7 @@ fun GlassToggle(
 
             if (useGlassThumb) {
                 val p = pressAmount.coerceIn(0f, 1f)
-                val thumbTint = Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f))
+                val showLiquidLens = p > 0.05f
                 Box(
                     modifier = Modifier
                         .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
@@ -230,11 +230,18 @@ fun GlassToggle(
                             scaleY = 1f + 0.12f * p
                         }
                         .shadow(elevation = 4.dp, shape = CircleShape)
-                        .glassEffect(WexpaGlass.Clear.tint(thumbTint), CircleShape)
-                        .border(
-                            width = 0.5.dp,
-                            color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),
-                            shape = CircleShape
+                        .then(
+                            if (showLiquidLens) {
+                                Modifier
+                                    .glassEffect(WexpaGlass.Clear, CircleShape)
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),
+                                        shape = CircleShape
+                                    )
+                            } else {
+                                Modifier.background(color = Color.White, shape = CircleShape)
+                            }
                         ),
                 )
             } else {

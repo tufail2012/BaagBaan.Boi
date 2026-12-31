@@ -41,8 +41,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.ui.AppThemeMode
 import com.example.ui.animation.IosMotion
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -262,12 +260,11 @@ fun BaagBaanLaunchOverlay(
         ) {
             val badgeSurfaceModifier = if (useRealLaunchGlass) {
                 Modifier
-                    .glassEffect(
-                        WexpaGlass.Regular.tint(
-                            if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
-                            else Color.White.copy(alpha = 0.30f)
-                        ),
-                        badgeShape
+                    .clip(badgeShape)
+                    .background(
+                        color = if (isDark || isAmoled) Color(0xFF161A22).copy(alpha = 0.78f)
+                        else Color.White.copy(alpha = 0.86f),
+                        shape = badgeShape
                     )
                     .border(1.dp, badgeBorderBrush, badgeShape)
             } else {

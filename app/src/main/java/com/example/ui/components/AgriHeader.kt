@@ -320,7 +320,7 @@ fun AgriHeader(
                             if (isHeaderLiquidGlass) {
                                 Modifier
                                     .interactiveLiquidPress(shape = CircleShape)
-                                    .liquidGlassNav(shape = CircleShape)
+                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                             } else {
                                 Modifier
                             }
@@ -430,7 +430,7 @@ fun AgriHeader(
                         .then(
                             if (isHeaderLiquidGlass) {
                                 Modifier
-                                    .liquidGlassNav(shape = CircleShape)
+                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                     .then(
                                         if (animateHeaderSearch) {
                                             Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
@@ -465,7 +465,7 @@ fun AgriHeader(
                                 if (isHeaderLiquidGlass) {
                                     Modifier
                                         .interactiveLiquidPress(shape = CircleShape)
-                                        .liquidGlassNav(shape = CircleShape)
+                                        .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                 } else {
                                     Modifier
                                 }
@@ -559,7 +559,7 @@ fun AgriHeader(
                 }
                 isGlassSupported() -> {
                     Modifier
-                        .liquidGlassNav(shape = headerShape)
+                        .liquidGlassNav(shape = headerShape, allowOverlayGlass = true)
                         .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
                 }
                 else -> {
@@ -698,7 +698,7 @@ fun AgriHeader(
                                 .interactiveLiquidPress(shape = CircleShape)
                                 .then(
                                     if (isHeaderLiquidGlass) {
-                                        Modifier.liquidGlassNav(shape = CircleShape)
+                                        Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                     } else {
                                         Modifier
                                     }
@@ -750,7 +750,7 @@ fun AgriHeader(
                                 .then(
                                     if (isHeaderLiquidGlass) {
                                         Modifier
-                                            .liquidGlassNav(shape = CircleShape)
+                                            .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                             .then(
                                                 if (animateHeaderSearch) {
                                                     Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
@@ -819,7 +819,7 @@ fun AgriHeader(
                                         if (isHeaderLiquidGlass) {
                                             Modifier
                                                 .interactiveLiquidPress(shape = CircleShape)
-                                                .liquidGlassNav(shape = CircleShape)
+                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                         } else {
                                             Modifier
                                         }
@@ -944,7 +944,7 @@ fun AgriHeader(
                                 if (isHeaderLiquidGlass) {
                                     Modifier
                                         .padding(end = 8.dp)
-                                        .liquidGlassNav(shape = headerShape)
+                                        .liquidGlassNav(shape = headerShape, allowOverlayGlass = true)
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 } else {
                                     Modifier
@@ -1064,7 +1064,7 @@ fun AgriHeader(
                                         if (isHeaderLiquidGlass) {
                                             Modifier
                                                 .interactiveLiquidPress(shape = CircleShape)
-                                                .liquidGlassNav(shape = CircleShape)
+                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                         } else {
                                             Modifier
                                         }
@@ -1116,7 +1116,7 @@ fun AgriHeader(
                                     .then(
                                         if (isHeaderLiquidGlass) {
                                             Modifier
-                                                .liquidGlassNav(shape = CircleShape)
+                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                                 .then(
                                                     if (animateHeaderSearch) {
                                                         Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
@@ -1186,7 +1186,7 @@ fun AgriHeader(
                                             if (isHeaderLiquidGlass) {
                                                 Modifier
                                                     .interactiveLiquidPress(shape = CircleShape)
-                                                    .liquidGlassNav(shape = CircleShape)
+                                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                                             } else {
                                                 Modifier
                                             }

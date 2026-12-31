@@ -96,7 +96,6 @@ import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
-import com.wexpa.liquidglass.GlassEffectContainer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -165,7 +164,7 @@ fun SearchBarWithStatusFilter(
 
     val searchFilterCluster: @Composable () -> Unit = {
     Column(
-        modifier = if (isRecordsLiquidGlass) Modifier.fillMaxWidth() else modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Row 1: Full-width, roomier Search Field Floating Capsule
@@ -512,16 +511,7 @@ fun SearchBarWithStatusFilter(
     }
     }
 
-    if (isRecordsLiquidGlass) {
-        GlassEffectContainer(
-            modifier = modifier.fillMaxWidth(),
-            spacing = 10.dp
-        ) {
-            searchFilterCluster()
-        }
-    } else {
-        searchFilterCluster()
-    }
+    searchFilterCluster()
 }
 
 /**

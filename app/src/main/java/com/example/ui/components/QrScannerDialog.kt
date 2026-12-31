@@ -152,7 +152,8 @@ private fun Modifier.qrGlassControl(
                 .clip(shape)
                 .liquidGlassNav(
                     shape = shape,
-                    area = LiquidGlassArea.NAV_AND_HEADER
+                    area = LiquidGlassArea.NAV_AND_HEADER,
+                    allowOverlayGlass = true
                 )
                 .background(
                     color = if (isError) ErrorPillBg.copy(alpha = 0.30f) else GlassScrimDark.copy(alpha = 0.20f),

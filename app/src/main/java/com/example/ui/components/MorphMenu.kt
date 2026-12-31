@@ -984,16 +984,22 @@ private fun MorphPanel(
             darkAlpha = 0.68f,
             lightAlpha = 0.78f
         )
-        glassOn -> Modifier
-            .clip(panelShape)
-            .background(menuFrostedBg, panelShape)
-            .background(menuSpecularSheen, panelShape)
-            .navLiquidGlass(
-                shape = panelShape,
-                isMenu = false,
-                area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS,
-            )
-            .border(1.dp, menuRimBorder, panelShape)
+        glassOn -> {
+            val showGlassPanel = isMeasured && (skipAnim || alpha.value > 0.15f)
+            if (showGlassPanel) {
+                Modifier
+                    .clip(panelShape)
+                    .navLiquidGlass(
+                        shape = panelShape,
+                        isMenu = true,
+                        area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS,
+                    )
+                    .background(menuSpecularSheen, panelShape)
+                    .border(1.dp, menuRimBorder, panelShape)
+            } else {
+                Modifier
+            }
+        }
         !LiquidGlassPreference.enabled || !isGlassSupported() || !menusGlassEnabled -> {
             val solidMenuBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
             Modifier

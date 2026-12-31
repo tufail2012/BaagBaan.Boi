@@ -297,11 +297,10 @@ internal fun BoxScope.GlassDragThumb(
                 spotColor = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f))
             )
             .then(
-                if (useGlassThumb) {
+                if (useGlassThumb && state.pressProgress.value.coerceIn(0f, 1f) > 0.05f) {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    val thumbTint = Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f))
                     Modifier
-                        .glassEffect(WexpaGlass.Clear.tint(thumbTint), capsuleShape)
+                        .glassEffect(WexpaGlass.Clear, capsuleShape)
                         .border(
                             width = 0.5.dp,
                             color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),

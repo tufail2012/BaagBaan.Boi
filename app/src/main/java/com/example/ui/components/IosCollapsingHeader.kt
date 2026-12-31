@@ -411,7 +411,8 @@ private fun Modifier.iosCompactControlSurface(
         .clip(shape)
         .liquidGlassNav(
             shape = shape,
-            area = LiquidGlassArea.NAV_AND_HEADER
+            area = LiquidGlassArea.NAV_AND_HEADER,
+            allowOverlayGlass = true
         )
         .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
     isMaterialLook -> this

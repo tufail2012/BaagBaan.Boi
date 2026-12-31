@@ -266,21 +266,23 @@ fun MorphDialog(
                             .imePadding(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = currentModifier
-                                .graphicsLayer {
-                                    this.scaleX = if (currentSkipAnim) 1f else scaleX.value
-                                    this.scaleY = if (currentSkipAnim) 1f else scaleY.value
-                                    this.alpha = if (currentSkipAnim) 1f else alpha.value
-                                    this.transformOrigin = TransformOrigin.Center
-                                }
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {},
-                                ),
-                        ) {
-                            currentContent()
+                        if (currentSkipAnim || alpha.value > 0.12f) {
+                            Box(
+                                modifier = currentModifier
+                                    .graphicsLayer {
+                                        this.scaleX = if (currentSkipAnim) 1f else scaleX.value
+                                        this.scaleY = if (currentSkipAnim) 1f else scaleY.value
+                                        this.alpha = 1f
+                                        this.transformOrigin = TransformOrigin.Center
+                                    }
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    ),
+                            ) {
+                                currentContent()
+                            }
                         }
                     }
                 }
