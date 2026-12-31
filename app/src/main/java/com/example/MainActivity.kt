@@ -414,7 +414,7 @@ class MainActivity : FragmentActivity() {
                                 } else {
                                     0f
                                 },
-                                increaseContrast = 0f
+                                increaseContrast = 0.04f
                             ) {
                                 rootHostContent()
                             }

@@ -239,10 +239,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
         }
 
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
-        val useClearGlass = !isSheet && (
-            clarity >= 0.40f ||
-                (config.glassStyle == GlassStyle.LIQUID && config.blurRadius <= 5f && clarity >= 0f)
-            )
+        val useClearGlass = !isSheet && clarity >= 0.70f
         val baseGlass = if (useClearGlass) WexpaGlass.Clear else WexpaGlass.Regular
         val effectiveTintAlpha = when {
             clarity < 0f -> {
@@ -263,6 +260,15 @@ internal fun Modifier.opticalFoldLiquidGlass(
             effectiveTintAlpha > 0.01f
         val tintedGlass = if (hasExplicitCustomTint) {
             baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
+        } else if (clarity < 0.90f) {
+            val baseAlpha = if (isDarkOrAmoled) 0.26f else 0.24f
+            val resolvedDefaultAlpha = when {
+                clarity < 0f -> (baseAlpha + (-clarity) * 0.30f).coerceIn(0.18f, 0.62f)
+                clarity > 0f -> (baseAlpha * (1f - clarity * 0.72f)).coerceIn(0.06f, 0.35f)
+                else -> baseAlpha
+            }
+            val defaultTintColor = if (isDarkOrAmoled) Color(0xFF1E2430) else Color.White
+            baseGlass.tint(defaultTintColor.copy(alpha = resolvedDefaultAlpha))
         } else {
             baseGlass
         }

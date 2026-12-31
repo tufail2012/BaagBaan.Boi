@@ -109,7 +109,7 @@ object LiquidGlassSettings {
     const val DEFAULT_CHAT_GLASS_ENABLED = true
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
     const val DEFAULT_IOS27_DARK_EDGES_ENABLED = true
-    const val DEFAULT_GLASS_CLARITY = 0.5f
+    const val DEFAULT_GLASS_CLARITY = 0.0f
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF000000.toInt()
     const val LIGHT_SURFACE_TINT_ARGB = 0xFFF1F1F1.toInt()

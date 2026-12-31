@@ -137,16 +137,11 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getSectionAccentColor
 import com.example.ui.theme.legibilityTextShadow
-import com.wexpa.liquidglass.GlassEffectContainer
-import com.wexpa.liquidglass.glassEffectID
-import com.wexpa.liquidglass.rememberGlassNamespace
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.shape.CornerBasedShape
-
-private const val HEADER_GLOBAL_SEARCH_GLASS_ID = "header_global_search"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -270,7 +265,6 @@ fun AgriHeader(
             isGlassSupported()
         val headerAdaptiveGlassForeground = isHeaderLiquidGlass &&
             com.example.ui.theme.LocalLiquidGlassConfig.current.adaptiveContrast
-        val headerGlassNamespace = rememberGlassNamespace()
         val animateHeaderSearch = com.example.ui.theme.DisplayPreferences.animationsEnabled &&
             !com.example.ui.animation.IosMotion.isReducedMotion(headerContext)
         val searchBoundsTransform = { _: Rect, _: Rect ->
@@ -314,34 +308,39 @@ fun AgriHeader(
                         onSearchActiveChange(false)
                         onSearchQueryChange("")
                     },
-                    modifier = Modifier
-                        .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                        .then(
-                            if (isHeaderLiquidGlass) {
-                                Modifier
-                                    .interactiveLiquidPress(shape = CircleShape)
-                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                            } else {
-                                Modifier
-                            }
-                        )
+                    modifier = Modifier.size(44.dp)
                 ) {
-                    if (headerAdaptiveGlassForeground) {
-                        GlassForeground(icon = true) { readable ->
+                    Box(
+                        modifier = Modifier
+                            .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                            .then(
+                                if (isHeaderLiquidGlass) {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (headerAdaptiveGlassForeground) {
+                            GlassForeground(icon = true) { readable ->
+                                ThemedIcon(
+                                    imageVector = Icons.Default.ArrowBack,
+                                    contentDescription = "Close Search",
+                                    tint = readable(glassContentColor()),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        } else {
                             ThemedIcon(
                                 imageVector = Icons.Default.ArrowBack,
                                 contentDescription = "Close Search",
-                                tint = readable(glassContentColor()),
+                                tint = if (isHeaderLiquidGlass) glassContentColor() else animatedAccentColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    } else {
-                        ThemedIcon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Close Search",
-                            tint = if (isHeaderLiquidGlass) glassContentColor() else animatedAccentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
                 }
 
@@ -429,15 +428,7 @@ fun AgriHeader(
                         .height(46.dp)
                         .then(
                             if (isHeaderLiquidGlass) {
-                                Modifier
-                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                    .then(
-                                        if (animateHeaderSearch) {
-                                            Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
                             } else {
                                 Modifier.sharedBounds(
                                     sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
@@ -459,17 +450,9 @@ fun AgriHeader(
                         photoUrl = effectivePhotoUrl,
                         currentUserEmail = currentUserEmail,
                         isDark = isDark,
+                        glassCircle = isHeaderLiquidGlass,
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .then(
-                                if (isHeaderLiquidGlass) {
-                                    Modifier
-                                        .interactiveLiquidPress(shape = CircleShape)
-                                        .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .onGloballyPositioned { searchProfileAnchorBounds = it.boundsInWindow() }
                             .morphMenuTriggerRecoil(controller = searchProfileRecoil)
                     )
@@ -589,7 +572,7 @@ fun AgriHeader(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .size(40.dp)
-                                .interactiveLiquidPress(shape = CircleShape)
+                                .then(if (!isHeaderLiquidGlass) Modifier.interactiveLiquidPress(shape = CircleShape) else Modifier)
                                 .then(islandSurfaceModifier)
                                 .clickable {
                                     haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
@@ -694,47 +677,52 @@ fun AgriHeader(
                         IconButton(
                             onClick = onOpenNotifications,
                             modifier = Modifier
-                                .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                .interactiveLiquidPress(shape = CircleShape)
-                                .then(
-                                    if (isHeaderLiquidGlass) {
-                                        Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                                .size(44.dp)
                                 .testTag("header_notifications_button")
                         ) {
-                            BadgedBox(
-                                badge = {
-                                    if (unreadNotificationCount > 0) {
-                                        Badge(
-                                            containerColor = com.example.ui.theme.paletteTertiaryAccent(),
-                                            contentColor = com.example.ui.theme.getAccessibleTextColor(com.example.ui.theme.paletteTertiaryAccent())
-                                        ) {
-                                            Text(
-                                                text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                            Box(
+                                modifier = Modifier.size(44.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isHeaderLiquidGlass) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                    )
+                                }
+                                BadgedBox(
+                                    badge = {
+                                        if (unreadNotificationCount > 0) {
+                                            Badge(
+                                                containerColor = com.example.ui.theme.paletteTertiaryAccent(),
+                                                contentColor = com.example.ui.theme.getAccessibleTextColor(com.example.ui.theme.paletteTertiaryAccent())
+                                            ) {
+                                                Text(
+                                                    text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            ) {
-                                if (headerAdaptiveGlassForeground) {
-                                    GlassForeground(icon = true) { readable ->
+                                ) {
+                                    if (headerAdaptiveGlassForeground) {
+                                        GlassForeground(icon = true) { readable ->
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Notifications,
+                                                contentDescription = "Notification Center",
+                                                tint = readable(glassContentColor())
+                                            )
+                                        }
+                                    } else {
                                         ThemedIcon(
                                             imageVector = Icons.Default.Notifications,
                                             contentDescription = "Notification Center",
-                                            tint = readable(glassContentColor())
+                                            tint = glassContentColor()
                                         )
                                     }
-                                } else {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Notifications,
-                                        contentDescription = "Notification Center",
-                                        tint = glassContentColor()
-                                    )
                                 }
                             }
                         }
@@ -746,18 +734,10 @@ fun AgriHeader(
                                 onToggleSearch()
                             },
                             modifier = Modifier
-                                .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                .size(44.dp)
                                 .then(
                                     if (isHeaderLiquidGlass) {
                                         Modifier
-                                            .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                            .then(
-                                                if (animateHeaderSearch) {
-                                                    Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
                                     } else {
                                         Modifier.sharedBounds(
                                             sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
@@ -767,16 +747,44 @@ fun AgriHeader(
                                         )
                                     }
                                 )
-                                .interactiveLiquidPress(shape = CircleShape)
                                 .testTag("header_search_button")
                         ) {
-                            if (headerAdaptiveGlassForeground) {
-                                GlassForeground(icon = true) { readable ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                    .then(
+                                        if (isHeaderLiquidGlass) {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (headerAdaptiveGlassForeground) {
+                                    GlassForeground(icon = true) { readable ->
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "Search Records",
+                                            tint = readable(glassContentColor()),
+                                            modifier = if (animateHeaderSearch) {
+                                                Modifier
+                                            } else {
+                                                Modifier.sharedElement(
+                                                    sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
+                                                    animatedVisibilityScope = this@AnimatedContent
+                                                )
+                                            }
+                                        )
+                                    }
+                                } else {
                                     ThemedIcon(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = "Search Records",
-                                        tint = readable(glassContentColor()),
-                                        modifier = if (animateHeaderSearch) {
+                                        tint = glassContentColor(),
+                                        modifier = if (isHeaderLiquidGlass && animateHeaderSearch) {
                                             Modifier
                                         } else {
                                             Modifier.sharedElement(
@@ -786,20 +794,6 @@ fun AgriHeader(
                                         }
                                     )
                                 }
-                            } else {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Search Records",
-                                    tint = glassContentColor(),
-                                    modifier = if (isHeaderLiquidGlass && animateHeaderSearch) {
-                                        Modifier
-                                    } else {
-                                        Modifier.sharedElement(
-                                            sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
-                                            animatedVisibilityScope = this@AnimatedContent
-                                        )
-                                    }
-                                )
                             }
                         }
 
@@ -810,20 +804,12 @@ fun AgriHeader(
                                 photoUrl = effectivePhotoUrl,
                                 currentUserEmail = currentUserEmail,
                                 isDark = isDark,
+                                glassCircle = isHeaderLiquidGlass,
                                 onClick = {
                                     haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                     menuExpanded = true
                                 },
                                 modifier = Modifier
-                                    .then(
-                                        if (isHeaderLiquidGlass) {
-                                            Modifier
-                                                .interactiveLiquidPress(shape = CircleShape)
-                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
                                     .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
                                     .morphMenuTriggerRecoil(controller = profileRecoil)
                             )
@@ -1059,48 +1045,52 @@ fun AgriHeader(
                             IconButton(
                                 onClick = onOpenNotifications,
                                 modifier = Modifier
-                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                    .then(
-                                        if (isHeaderLiquidGlass) {
-                                            Modifier
-                                                .interactiveLiquidPress(shape = CircleShape)
-                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    .size(44.dp)
                                     .testTag("header_notifications_button")
                             ) {
-                                BadgedBox(
-                                    badge = {
-                                        if (unreadNotificationCount > 0) {
-                                            Badge(
-                                                containerColor = com.example.ui.theme.paletteTertiaryAccent(),
-                                                contentColor = com.example.ui.theme.getAccessibleTextColor(com.example.ui.theme.paletteTertiaryAccent())
-                                            ) {
-                                                Text(
-                                                    text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
+                                Box(
+                                    modifier = Modifier.size(44.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isHeaderLiquidGlass) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                        )
+                                    }
+                                    BadgedBox(
+                                        badge = {
+                                            if (unreadNotificationCount > 0) {
+                                                Badge(
+                                                    containerColor = com.example.ui.theme.paletteTertiaryAccent(),
+                                                    contentColor = com.example.ui.theme.getAccessibleTextColor(com.example.ui.theme.paletteTertiaryAccent())
+                                                ) {
+                                                    Text(
+                                                        text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                ) {
-                                    if (headerAdaptiveGlassForeground) {
-                                        GlassForeground(icon = true) { readable ->
+                                    ) {
+                                        if (headerAdaptiveGlassForeground) {
+                                            GlassForeground(icon = true) { readable ->
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.Notifications,
+                                                    contentDescription = "Notification Center",
+                                                    tint = readable(glassContentColor())
+                                                )
+                                            }
+                                        } else {
                                             ThemedIcon(
                                                 imageVector = Icons.Default.Notifications,
                                                 contentDescription = "Notification Center",
-                                                tint = readable(glassContentColor())
+                                                tint = glassContentColor()
                                             )
                                         }
-                                    } else {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Notifications,
-                                            contentDescription = "Notification Center",
-                                            tint = glassContentColor()
-                                        )
                                     }
                                 }
                             }
@@ -1112,19 +1102,10 @@ fun AgriHeader(
                                     onToggleSearch()
                                 },
                                 modifier = Modifier
-                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                    .size(44.dp)
                                     .then(
                                         if (isHeaderLiquidGlass) {
                                             Modifier
-                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                                .then(
-                                                    if (animateHeaderSearch) {
-                                                        Modifier.glassEffectID(HEADER_GLOBAL_SEARCH_GLASS_ID, headerGlassNamespace)
-                                                    } else {
-                                                        Modifier
-                                                    }
-                                                )
-                                                .interactiveLiquidPress(shape = CircleShape)
                                         } else {
                                             Modifier.sharedBounds(
                                                 sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
@@ -1136,13 +1117,42 @@ fun AgriHeader(
                                     )
                                     .testTag("header_search_button")
                             ) {
-                                if (headerAdaptiveGlassForeground) {
-                                    GlassForeground(icon = true) { readable ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                        .then(
+                                            if (isHeaderLiquidGlass) {
+                                                Modifier
+                                                    .clip(CircleShape)
+                                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                            } else {
+                                                Modifier
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (headerAdaptiveGlassForeground) {
+                                        GlassForeground(icon = true) { readable ->
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Search,
+                                                contentDescription = "Search Records",
+                                                tint = readable(glassContentColor()),
+                                                modifier = if (animateHeaderSearch) {
+                                                    Modifier
+                                                } else {
+                                                    Modifier.sharedElement(
+                                                        sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
+                                                        animatedVisibilityScope = this@AnimatedContent
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    } else {
                                         ThemedIcon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = "Search Records",
-                                            tint = readable(glassContentColor()),
-                                            modifier = if (animateHeaderSearch) {
+                                            tint = glassContentColor(),
+                                            modifier = if (isHeaderLiquidGlass && animateHeaderSearch) {
                                                 Modifier
                                             } else {
                                                 Modifier.sharedElement(
@@ -1152,20 +1162,6 @@ fun AgriHeader(
                                             }
                                         )
                                     }
-                                } else {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Search Records",
-                                        tint = glassContentColor(),
-                                        modifier = if (isHeaderLiquidGlass && animateHeaderSearch) {
-                                            Modifier
-                                        } else {
-                                            Modifier.sharedElement(
-                                                sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
-                                                animatedVisibilityScope = this@AnimatedContent
-                                            )
-                                        }
-                                    )
                                 }
                             }
 
@@ -1177,20 +1173,12 @@ fun AgriHeader(
                                     photoUrl = effectivePhotoUrl,
                                     currentUserEmail = currentUserEmail,
                                     isDark = isDark,
+                                    glassCircle = isHeaderLiquidGlass,
                                     onClick = {
                                         haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                         menuExpanded = true
                                     },
                                     modifier = Modifier
-                                        .then(
-                                            if (isHeaderLiquidGlass) {
-                                                Modifier
-                                                    .interactiveLiquidPress(shape = CircleShape)
-                                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
                                         .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
                                         .morphMenuTriggerRecoil(controller = profileRecoil)
                                 )
@@ -1238,16 +1226,7 @@ fun AgriHeader(
             }
         }
         }
-        if (isHeaderLiquidGlass) {
-            GlassEffectContainer(
-                modifier = Modifier.fillMaxWidth(),
-                spacing = 12.dp
-            ) {
-                headerContent()
-            }
-        } else {
-            headerContent()
-        }
+        headerContent()
         }
     }
 
@@ -1670,6 +1649,7 @@ private fun HeaderProfileAvatar(
     isDark: Boolean,
     onClick: () -> Unit,
     isScrolling: Boolean = false,
+    glassCircle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     IconButton(
@@ -1678,6 +1658,20 @@ private fun HeaderProfileAvatar(
             .size(44.dp)
             .testTag("overflow_menu_button")
     ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .then(
+                    if (glassCircle) {
+                        Modifier
+                            .clip(CircleShape)
+                            .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
         val onGlass = false
         if (!photoUrl.isNullOrBlank()) {
             AsyncImage(
@@ -1742,6 +1736,7 @@ private fun HeaderProfileAvatar(
                     modifier = Modifier.size(24.dp)
                 )
             }
+        }
         }
     }
 }
