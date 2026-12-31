@@ -681,17 +681,17 @@ fun AgriHeader(
                                 .testTag("header_notifications_button")
                         ) {
                             Box(
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier
+                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                    .then(
+                                        if (isHeaderLiquidGlass) {
+                                            Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                        } else {
+                                            Modifier
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (isHeaderLiquidGlass) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                    )
-                                }
                                 BadgedBox(
                                     badge = {
                                         if (unreadNotificationCount > 0) {
@@ -1049,17 +1049,17 @@ fun AgriHeader(
                                     .testTag("header_notifications_button")
                             ) {
                                 Box(
-                                    modifier = Modifier.size(44.dp),
+                                    modifier = Modifier
+                                        .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
+                                        .then(
+                                            if (isHeaderLiquidGlass) {
+                                                Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
+                                            } else {
+                                                Modifier
+                                            }
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (isHeaderLiquidGlass) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                        )
-                                    }
                                     BadgedBox(
                                         badge = {
                                             if (unreadNotificationCount > 0) {
