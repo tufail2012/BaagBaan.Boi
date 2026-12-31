@@ -536,52 +536,53 @@ fun AgriCropMainScreen(
             targetState = currentRootScreen,
         transitionSpec = {
             if (com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled) {
-                return@AnimatedContent fadeIn(tween(120)) togetherWith ExitTransition.None
-            }
-            val isReduced = IosMotion.isReducedMotion(context)
-            val topLevelScreens = setOf("MAIN", "DASHBOARD", "ATTENDANCE")
-            val isTopLevelTransition = initialState in topLevelScreens && targetState in topLevelScreens
-
-            if (isTopLevelTransition) {
-                val tabOrder = { s: String ->
-                    when (s) {
-                        "MAIN" -> 0
-                        "DASHBOARD" -> 1
-                        "ATTENDANCE" -> 2
-                        else -> 0
-                    }
-                }
-                val direction = if (tabOrder(targetState) >= tabOrder(initialState)) 1 else -1
-                IosMotion.tabCrossfade(isReduced, direction)
-            } else if (initialState == "LOGIN" || targetState == "LOGIN") {
-                val direction = if (targetState == "LOGIN") -1 else 1
-                IosMotion.tabCrossfade(isReduced, direction)
+                fadeIn(tween(120)) togetherWith ExitTransition.None
             } else {
-                val rootRank = { s: String ->
-                    when (s) {
-                        "MAIN" -> 0
-                        "DASHBOARD" -> 0
-                        "ATTENDANCE" -> 0
-                        "SEARCH" -> 1
-                        "SETTINGS" -> 2
-                        "ACCOUNT_SETTINGS" -> 3
-                        "TEMPLATES" -> 3
-                        "BUSINESS_INFO" -> 2
-                        "SEASONAL_REMINDERS" -> 2
-                        "PAYMENT_REMINDERS" -> 2
-                        "INVENTORY" -> 2
-                        "CONTACTS" -> 2
-                        "SCAN_QR" -> 2
-                        "THEME" -> 3
-                        "PERMISSION_ONBOARDING" -> 4
-                        else -> 5
+                val isReduced = IosMotion.isReducedMotion(context)
+                val topLevelScreens = setOf("MAIN", "DASHBOARD", "ATTENDANCE")
+                val isTopLevelTransition = initialState in topLevelScreens && targetState in topLevelScreens
+
+                if (isTopLevelTransition) {
+                    val tabOrder = { s: String ->
+                        when (s) {
+                            "MAIN" -> 0
+                            "DASHBOARD" -> 1
+                            "ATTENDANCE" -> 2
+                            else -> 0
+                        }
                     }
-                }
-                val forward = rootRank(targetState) >= rootRank(initialState)
-                if (forward) {
-                    IosMotion.forwardTransition(isReduced)
+                    val direction = if (tabOrder(targetState) >= tabOrder(initialState)) 1 else -1
+                    IosMotion.tabCrossfade(isReduced, direction)
+                } else if (initialState == "LOGIN" || targetState == "LOGIN") {
+                    val direction = if (targetState == "LOGIN") -1 else 1
+                    IosMotion.tabCrossfade(isReduced, direction)
                 } else {
-                    IosMotion.backTransition(isReduced)
+                    val rootRank = { s: String ->
+                        when (s) {
+                            "MAIN" -> 0
+                            "DASHBOARD" -> 0
+                            "ATTENDANCE" -> 0
+                            "SEARCH" -> 1
+                            "SETTINGS" -> 2
+                            "ACCOUNT_SETTINGS" -> 3
+                            "TEMPLATES" -> 3
+                            "BUSINESS_INFO" -> 2
+                            "SEASONAL_REMINDERS" -> 2
+                            "PAYMENT_REMINDERS" -> 2
+                            "INVENTORY" -> 2
+                            "CONTACTS" -> 2
+                            "SCAN_QR" -> 2
+                            "THEME" -> 3
+                            "PERMISSION_ONBOARDING" -> 4
+                            else -> 5
+                        }
+                    }
+                    val forward = rootRank(targetState) >= rootRank(initialState)
+                    if (forward) {
+                        IosMotion.forwardTransition(isReduced)
+                    } else {
+                        IosMotion.backTransition(isReduced)
+                    }
                 }
             }
         },
