@@ -335,7 +335,11 @@ class MainActivity : FragmentActivity() {
                             } else {
                                 Color.Transparent
                             }
-                            Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(rootBgColor)
+                            ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -344,17 +348,23 @@ class MainActivity : FragmentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .graphicsLayer {
-                                            val scale = lerp(1f, 0.945f, pushBackProgress)
-                                            scaleX = scale
-                                            scaleY = scale
-                                            translationY = 10.dp.toPx() * pushBackProgress
-                                            transformOrigin = TransformOrigin(0.5f, 0.08f)
-                                            clip = pushBackProgress > 0.01f
-                                            if (clip) {
-                                                shape = RoundedCornerShape((26f * pushBackProgress).dp)
+                                        .then(
+                                            if (pushBackProgress > 0.005f) {
+                                                Modifier.graphicsLayer {
+                                                    val scale = lerp(1f, 0.945f, pushBackProgress)
+                                                    scaleX = scale
+                                                    scaleY = scale
+                                                    translationY = 10.dp.toPx() * pushBackProgress
+                                                    transformOrigin = TransformOrigin(0.5f, 0.08f)
+                                                    clip = pushBackProgress > 0.01f
+                                                    if (clip) {
+                                                        shape = RoundedCornerShape((26f * pushBackProgress).dp)
+                                                    }
+                                                }
+                                            } else {
+                                                Modifier
                                             }
-                                        }
+                                        )
                                 ) {
                                     AgriCropMainScreen(
                                         viewModel = cropViewModel,

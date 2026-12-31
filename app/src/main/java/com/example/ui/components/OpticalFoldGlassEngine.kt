@@ -28,6 +28,7 @@ import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.wexpa.liquidglass.Glass as WexpaGlass
 import com.wexpa.liquidglass.GlassInteraction
+import com.wexpa.liquidglass.GlassStyle as WexpaGlassStyle
 import com.wexpa.liquidglass.glassEffect
 
 @Composable
@@ -261,8 +262,26 @@ internal fun Modifier.opticalFoldLiquidGlass(
         }
 
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
-        val useClearGlass = !isSheet && clarity >= 0.85f
-        val baseGlass = if (useClearGlass) WexpaGlass.Clear else WexpaGlass.Regular
+        val tintAmount = ((1f - clarity) * 50f).coerceIn(0f, 100f)
+        val isAmoled = isAppInAmoledMode()
+        val lightStyle = WexpaGlassStyle.toolbar(dark = false, tintAmount = tintAmount).copy(
+            edgeLight = 0.35f,
+            fresnel = 0.10f,
+            innerShadow = 0.05f,
+            contactShadow = 0.25f
+        )
+        val darkStyle = WexpaGlassStyle.toolbar(dark = true, tintAmount = tintAmount).copy(
+            tintLift = if (isAmoled) 0.055f else 0.085f,
+            edgeLight = 0.45f,
+            fresnel = 0.12f,
+            innerShadow = 0.06f,
+            contactShadow = 0.20f
+        )
+        val baseGlass = if (!isSheet && clarity >= 0.90f) {
+            WexpaGlass.Clear
+        } else {
+            WexpaGlass(style = lightStyle, dark = darkStyle)
+        }
         val effectiveTintAlpha = when {
             clarity < 0f -> {
                 // Frosted (-1f) -> Balanced (0f): boost tint veil smoothly for frosted readability
@@ -282,22 +301,6 @@ internal fun Modifier.opticalFoldLiquidGlass(
             effectiveTintAlpha > 0.01f
         val tintedGlass = if (hasExplicitCustomTint) {
             baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
-        } else if (clarity < 0.90f) {
-            val baseAlpha = if (isDarkOrAmoled) 0.08f else 0.36f
-            val resolvedDefaultAlpha = if (isDarkOrAmoled) {
-                when {
-                    clarity < 0f -> (baseAlpha + (-clarity) * (0.22f - baseAlpha)).coerceIn(0.08f, 0.22f)
-                    clarity > 0f -> (baseAlpha - clarity * (baseAlpha - 0.02f)).coerceIn(0.02f, 0.08f)
-                    else -> baseAlpha
-                }
-            } else {
-                when {
-                    clarity < 0f -> (baseAlpha + (-clarity) * (0.62f - baseAlpha)).coerceIn(0.36f, 0.62f)
-                    clarity > 0f -> (baseAlpha - clarity * (baseAlpha - 0.10f)).coerceIn(0.10f, 0.36f)
-                    else -> baseAlpha
-                }
-            }
-            baseGlass.tint(Color.White.copy(alpha = resolvedDefaultAlpha))
         } else {
             baseGlass
         }
@@ -318,22 +321,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val edgeBorder = if (lightDarkEdgesActive) {
             Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
         } else {
-            val rimBrush = if (isDarkOrAmoled) {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.26f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                )
-            } else {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.10f)
-                    )
-                )
-            }
-            Modifier.border(width = 0.85.dp, brush = rimBrush, shape = shape)
+            Modifier
         }
         return this
             .glassEffect(resolvedGlass, shape)
