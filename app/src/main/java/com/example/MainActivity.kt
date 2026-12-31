@@ -60,6 +60,17 @@ class MainActivity : FragmentActivity() {
 
     private lateinit var appLockManager: AppLockManager
     private var cropViewModel: CropViewModel? = null
+    @Volatile
+    private var isRootGestureActive: Boolean = false
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        when (ev?.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> isRootGestureActive = true
+            android.view.MotionEvent.ACTION_UP,
+            android.view.MotionEvent.ACTION_CANCEL -> isRootGestureActive = false
+        }
+        return super.dispatchTouchEvent(ev)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         createCount++
@@ -391,9 +402,20 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                         if (useShayannGlassHost) {
+                            val glassConfig = com.example.ui.theme.LiquidGlassSettings.resolveConfig(
+                                isDark = effectiveIsDark
+                            )
+                            val adaptiveRenderScale = com.example.ui.components.rememberAdaptiveGlassRenderScale(
+                                activity = this@MainActivity,
+                                enabled = useShayannGlassHost,
+                                isGestureActive = { isRootGestureActive }
+                            )
                             LiquidGlassTheme(
                                 dark = effectiveIsDark,
-                                background = rootBgColor
+                                background = rootBgColor,
+                                renderScale = adaptiveRenderScale,
+                                reduceTransparency = ((-glassConfig.glassClarity).coerceIn(0f, 1f)) * 0.45f,
+                                increaseContrast = if (glassConfig.adaptiveContrast) 0.12f else 0f
                             ) {
                                 rootHostContent()
                             }

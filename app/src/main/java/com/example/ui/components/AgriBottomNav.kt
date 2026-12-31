@@ -202,6 +202,16 @@ fun AgriBottomNav(
         ) { index, isSelected ->
             val item = navItems[index]
             val itemTint = if (isSelected) selectedTabColor else unselectedColor
+            val iconVector = if (isSelected) item.selectedIcon else item.icon
+            val labelStyle = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = com.example.ui.theme.boostTextWeight(
+                    if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    navVis
+                ),
+                letterSpacing = (-0.2).sp
+            )
             Column(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -209,30 +219,47 @@ fun AgriBottomNav(
                     .testTag(item.testTag)
                     .padding(vertical = 4.dp)
             ) {
-                Icon(
-                    imageVector = if (isSelected) item.selectedIcon else item.icon,
-                    contentDescription = item.title,
-                    tint = itemTint,
-                    modifier = Modifier.size(22.dp)
-                )
-                if (showLabels) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = com.example.ui.theme.boostTextWeight(
-                                if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                navVis
-                            ),
-                            letterSpacing = (-0.2).sp
-                        ),
-                        color = itemTint,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                if (config.adaptiveContrast) {
+                    GlassForeground(icon = true) { readable ->
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = item.title,
+                            tint = if (isSelected) selectedTabColor else readable(unselectedColor),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = item.title,
+                        tint = itemTint,
+                        modifier = Modifier.size(22.dp)
                     )
+                }
+                if (showLabels) {
+                    if (config.adaptiveContrast) {
+                        GlassForeground { readable ->
+                            Text(
+                                text = item.title,
+                                style = labelStyle,
+                                color = if (isSelected) selectedLabelColor else readable(unselectedColor),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = item.title,
+                            style = labelStyle,
+                            color = itemTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                        )
+                    }
                 }
             }
         }

@@ -39,7 +39,8 @@ data class LiquidGlassConfig(
     val navBarGlassEnabled: Boolean,
     val chatGlassEnabled: Boolean,
     val glassTextMagnifierEnabled: Boolean = true,
-    val ios27DarkEdgesEnabled: Boolean = true
+    val ios27DarkEdgesEnabled: Boolean = true,
+    val glassClarity: Float = LiquidGlassSettings.DEFAULT_GLASS_CLARITY
 ) {
     val normalCaptureScale: Float
         get() = 1f - (blurRadius / 2.5f).coerceIn(0f, 1f) * 0.7f
@@ -86,6 +87,7 @@ object LiquidGlassSettings {
     private const val KEY_CHAT_GLASS_ENABLED = "chat_glass_enabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = "glass_text_magnifier_enabled"
     const val KEY_IOS27_DARK_EDGES_ENABLED = "ios27_dark_edges_enabled"
+    private const val KEY_GLASS_CLARITY = "glass_clarity"
 
     const val DEFAULT_VIBRANCY = 1.0f
     const val DEFAULT_BLUR_RADIUS = 3.0f
@@ -107,6 +109,7 @@ object LiquidGlassSettings {
     const val DEFAULT_CHAT_GLASS_ENABLED = true
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
     const val DEFAULT_IOS27_DARK_EDGES_ENABLED = true
+    const val DEFAULT_GLASS_CLARITY = 0.5f
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF000000.toInt()
     const val LIGHT_SURFACE_TINT_ARGB = 0xFFF1F1F1.toInt()
@@ -144,7 +147,8 @@ object LiquidGlassSettings {
         NAV_BAR_GLASS_ENABLED,
         CHAT_GLASS_ENABLED,
         GLASS_TEXT_MAGNIFIER,
-        IOS27_DARK_EDGES_ENABLED
+        IOS27_DARK_EDGES_ENABLED,
+        GLASS_CLARITY
     }
 
     private var appContext: Context? = null
@@ -170,6 +174,7 @@ object LiquidGlassSettings {
     private var _chatGlassEnabled by mutableStateOf(DEFAULT_CHAT_GLASS_ENABLED)
     private var _glassTextMagnifierEnabled by mutableStateOf(DEFAULT_GLASS_TEXT_MAGNIFIER)
     private var _ios27DarkEdgesEnabled by mutableStateOf(DEFAULT_IOS27_DARK_EDGES_ENABLED)
+    private var _glassClarity by mutableFloatStateOf(DEFAULT_GLASS_CLARITY)
 
     var vibrancy: Float
         get() = _vibrancy
@@ -193,6 +198,14 @@ object LiquidGlassSettings {
             val clamped = value.coerceIn(0.3f, 1.0f)
             _menuBackdropResolution = clamped
             saveFloat(KEY_MENU_BACKDROP_RESOLUTION, clamped)
+        }
+
+    var glassClarity: Float
+        get() = _glassClarity
+        set(value) {
+            val clamped = safeFloat(value, DEFAULT_GLASS_CLARITY, -1.0f, 1.0f)
+            _glassClarity = clamped
+            saveFloat(KEY_GLASS_CLARITY, clamped)
         }
 
     var lensHeight: Float
@@ -381,6 +394,7 @@ object LiquidGlassSettings {
         _chatGlassEnabled = prefs.getBoolean(KEY_CHAT_GLASS_ENABLED, DEFAULT_CHAT_GLASS_ENABLED)
         _glassTextMagnifierEnabled = prefs.getBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
         _ios27DarkEdgesEnabled = prefs.getBoolean(KEY_IOS27_DARK_EDGES_ENABLED, DEFAULT_IOS27_DARK_EDGES_ENABLED)
+        _glassClarity = safeFloat(prefs.getFloat(KEY_GLASS_CLARITY, DEFAULT_GLASS_CLARITY), DEFAULT_GLASS_CLARITY, -1.0f, 1.0f)
     }
 
     private fun safeFloat(value: Float, fallback: Float, min: Float, max: Float): Float =
@@ -512,6 +526,11 @@ object LiquidGlassSettings {
         ios27DarkEdgesEnabled = enabled
     }
 
+    fun setGlassClarity(context: Context, value: Float) {
+        ensureContext(context)
+        glassClarity = value
+    }
+
     fun defaultSurfaceTintColor(isDark: Boolean): Color =
         if (isDark) Color(DARK_SURFACE_TINT_ARGB) else Color(LIGHT_SURFACE_TINT_ARGB)
 
@@ -564,6 +583,7 @@ object LiquidGlassSettings {
             Field.CHAT_GLASS_ENABLED -> chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
             Field.GLASS_TEXT_MAGNIFIER -> glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
             Field.IOS27_DARK_EDGES_ENABLED -> ios27DarkEdgesEnabled = DEFAULT_IOS27_DARK_EDGES_ENABLED
+            Field.GLASS_CLARITY -> glassClarity = DEFAULT_GLASS_CLARITY
         }
     }
 
@@ -603,6 +623,7 @@ object LiquidGlassSettings {
         _chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
         _glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
         _ios27DarkEdgesEnabled = DEFAULT_IOS27_DARK_EDGES_ENABLED
+        _glassClarity = DEFAULT_GLASS_CLARITY
 
         prefs(context ?: appContext)?.edit()?.apply {
             putFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY)
@@ -625,6 +646,7 @@ object LiquidGlassSettings {
             putBoolean(KEY_CHAT_GLASS_ENABLED, DEFAULT_CHAT_GLASS_ENABLED)
             putBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
             putBoolean(KEY_IOS27_DARK_EDGES_ENABLED, DEFAULT_IOS27_DARK_EDGES_ENABLED)
+            putFloat(KEY_GLASS_CLARITY, DEFAULT_GLASS_CLARITY)
             putBoolean(KEY_MIGRATED_FROM_TUNING, true)
             putBoolean(KEY_MIGRATED_NEUTRAL_PILL_V1, true)
             putBoolean(KEY_MIGRATED_OPTICAL_DEFAULTS_V1, true)
@@ -668,6 +690,7 @@ object LiquidGlassSettings {
             _chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
             _glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
             _ios27DarkEdgesEnabled = DEFAULT_IOS27_DARK_EDGES_ENABLED
+            _glassClarity = DEFAULT_GLASS_CLARITY
         }
     }
 
@@ -717,7 +740,8 @@ object LiquidGlassSettings {
             navBarGlassEnabled = navBarGlassEnabled,
             chatGlassEnabled = chatGlassEnabled,
             glassTextMagnifierEnabled = glassTextMagnifierEnabled,
-            ios27DarkEdgesEnabled = ios27DarkEdgesEnabled
+            ios27DarkEdgesEnabled = ios27DarkEdgesEnabled,
+            glassClarity = safeFloat(glassClarity, DEFAULT_GLASS_CLARITY, -1.0f, 1.0f)
         )
     }
 

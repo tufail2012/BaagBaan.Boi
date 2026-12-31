@@ -411,6 +411,71 @@ fun LiquidGlassSettingsScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // 2b. Master Glass Clarity control (Frosted <-> Balanced <-> Crystal Clear)
+                val currentClarity = LiquidGlassSettings.glassClarity
+                val clarityLabel = when {
+                    currentClarity < -0.25f -> "Frosted"
+                    currentClarity > 0.25f -> "Crystal Clear"
+                    else -> "Balanced"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Glass Clarity",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = labelColor,
+                    )
+                    Text(
+                        text = clarityLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = secondaryLabelColor,
+                        modifier = Modifier.testTag("liquid_glass_clarity_value"),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GlassSlider(
+                    value = currentClarity,
+                    onValueChange = { newVal ->
+                        LiquidGlassSettings.setGlassClarity(context, newVal)
+                    },
+                    valueRange = -1f..1f,
+                    activeColor = accentColor,
+                    inactiveColor = separatorColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("liquid_glass_clarity_slider"),
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Frosted",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryLabelColor,
+                    )
+                    Text(
+                        text = "Balanced",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryLabelColor,
+                    )
+                    Text(
+                        text = "Crystal Clear",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryLabelColor,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 if (!showAdvancedPage) {
                     val haptic = LocalHapticFeedback.current
                     val scopePrefs = LiquidGlassScopePreferences

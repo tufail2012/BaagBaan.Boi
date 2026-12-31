@@ -199,17 +199,31 @@ internal fun Modifier.opticalFoldLiquidGlass(
         !isMenu
 
     if (useWexpaGlass) {
-        val baseGlass = if (config.glassStyle == GlassStyle.LIQUID && config.blurRadius <= 5f && !isSheet) {
-            WexpaGlass.Clear
-        } else {
-            WexpaGlass.Regular
+        val clarity = config.glassClarity.coerceIn(-1f, 1f)
+        val useClearGlass = !isSheet && (
+            clarity >= 0.40f ||
+                (config.glassStyle == GlassStyle.LIQUID && config.blurRadius <= 5f && clarity >= 0f)
+            )
+        val baseGlass = if (useClearGlass) WexpaGlass.Clear else WexpaGlass.Regular
+        val effectiveTintAlpha = when {
+            clarity < 0f -> {
+                // Frosted (-1f) -> Balanced (0f): boost tint veil smoothly for frosted readability
+                val frostT = -clarity
+                (config.surfaceOpacity + frostT * 0.36f).coerceIn(0f, 0.72f)
+            }
+            clarity > 0f -> {
+                // Balanced (0f) -> Crystal Clear (+1f): reduce tint veil proportionally
+                val clearFactor = (1f - clarity * 0.78f).coerceIn(0.18f, 1f)
+                (config.surfaceOpacity * clearFactor).coerceIn(0f, 0.85f)
+            }
+            else -> config.surfaceOpacity.coerceIn(0f, 0.85f)
         }
         val tintedGlass = if (
             config.surfaceTintColor != Color.Unspecified &&
             config.surfaceTintColor.alpha > 0f &&
-            config.surfaceOpacity > 0.01f
+            effectiveTintAlpha > 0.01f
         ) {
-            baseGlass.tint(config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f)))
+            baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
         } else {
             baseGlass
         }
