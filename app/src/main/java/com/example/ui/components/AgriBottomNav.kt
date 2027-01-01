@@ -182,9 +182,13 @@ fun AgriBottomNav(
     val showLabels = true
     val indicatorStyle = DisplayPreferences.navIndicatorStyle
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
-    val selectedTabColor = resolvedAccent
-    val selectedLabelColor = resolvedAccent
-    val unselectedColor = if (isDark || isAmoled) Color.White else Color.Black
+    val selectedTabColor = if (navGlassEnabled) {
+        adaptiveGlassPillAccent(resolvedAccent, isDark || isAmoled)
+    } else {
+        resolvedAccent
+    }
+    val selectedLabelColor = selectedTabColor
+    val unselectedColor = if (isDark || isAmoled) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 
     val navAnimSpeed = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(
         com.example.ui.theme.DisplayPreferences.MIN_ANIMATION_SPEED,

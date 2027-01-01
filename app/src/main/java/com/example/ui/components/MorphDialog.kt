@@ -237,7 +237,7 @@ fun MorphDialog(
     if (inWindowHost != null && !isAlreadyInSeparateWindow) {
         val entryId = remember { UUID.randomUUID().toString() }
         val callerHazeState = LocalAppGlassHazeState.current
-        val scrimAlphaForGlass = if (blurBehindEnabled) 0.34f else scrimAlpha
+        val scrimAlphaForGlass = if (blurBehindEnabled) 0.22f else scrimAlpha
         val currentScrimAlpha by rememberUpdatedState(scrimAlphaForGlass)
         val currentSkipAnim by rememberUpdatedState(skipDialogAnim)
 

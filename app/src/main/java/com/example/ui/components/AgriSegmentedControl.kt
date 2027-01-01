@@ -185,8 +185,8 @@ fun LiquidGlassSegmentedSwitcher(
     }
     val inactiveTextColor = when {
         isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
-        isDark || isAmoled -> Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
-        else -> Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
+        isDark || isAmoled -> Color(0xFFF8FAFC).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.78f, visLevel))
+        else -> Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.82f, visLevel))
     }
 
     RealGlassPillBar(

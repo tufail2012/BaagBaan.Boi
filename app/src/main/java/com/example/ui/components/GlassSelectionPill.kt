@@ -58,9 +58,14 @@ internal fun adaptiveGlassPillAccent(
     accent: Color,
     isDarkOrAmoled: Boolean
 ): Color = if (isDarkOrAmoled) {
-    if (accent.luminance() > 0.65f) lerp(accent, Color(0xFF0F172A), 0.24f) else accent
+    if (accent.luminance() < 0.22f) lerp(accent, Color.White, 0.34f) else accent
 } else {
-    if (accent.luminance() < 0.32f) lerp(accent, Color.White, 0.28f) else accent
+    if (accent.luminance() > 0.24f) {
+        val darkened = lerp(accent, Color(0xFF0F172A), 0.38f)
+        if (darkened.luminance() > 0.32f) lerp(accent, Color(0xFF0F172A), 0.52f) else darkened
+    } else {
+        accent
+    }
 }
 
 /** The resting active pill: flat tint in the section's accent color, with no border, shadow, or gradient. */
@@ -99,16 +104,19 @@ internal fun GlassSelectionPill(
 ) {
     val config = LocalLiquidGlassConfig.current
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
-    val effectivePillAlpha = config.selectionPillOpacity.coerceIn(0f, 1f).let { raw ->
-        if (raw > 0.01f) raw.coerceAtLeast(if (isDarkOrAmoled) 0.14f else 0.11f) else raw
+    val hasCustomPillColor = com.example.ui.theme.LiquidGlassSettings.selectionPillColor != 0
+    val baseRestingColor = if (hasCustomPillColor) {
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0.08f, 0.24f))
+    } else if (isDarkOrAmoled) {
+        Color.White.copy(alpha = 0.13f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.085f)
     }
-    val tintColor = config.selectionPillColor.copy(alpha = effectivePillAlpha)
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
-    val isLiftedLens = liftAmount > 0.05f
-    val restingTint = tintColor.copy(alpha = (tintColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
+    val restingTint = baseRestingColor.copy(alpha = (baseRestingColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
 
     val hazeState = LocalAppGlassHazeState.current
     val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
@@ -125,27 +133,28 @@ internal fun GlassSelectionPill(
                 )
             }
             backgroundColor(Color.Transparent)
-            tint(if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.22f))
-            whitePoint(if (isDarkOrAmoled) 0.08f else 0.14f)
-            contrast(0.08f)
-            chromaMultiplier(1.06f)
-            chromaticAberrationStrength(0.03f)
-            specularIntensity(if (isDarkOrAmoled) 0.52f else 0.48f)
+            tint(if (isDarkOrAmoled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f))
+            whitePoint(if (isDarkOrAmoled) -0.04f else 0.04f)
+            contrast(if (isDarkOrAmoled) -0.06f else 0.04f)
+            chromaMultiplier(1.08f)
+            ambientResponse(if (isDarkOrAmoled) 0.06f else 0.08f)
+            chromaticAberrationStrength(0.04f)
+            specularIntensity(if (isDarkOrAmoled) 0.36f else 0.48f)
             rimHighlight(
-                intensity = if (isDarkOrAmoled) 0.62f else 0.55f,
+                intensity = if (isDarkOrAmoled) 0.36f else 0.65f,
                 width = 1.0.dp,
-                sides = 0.35f
+                sides = 0.15f
             )
             edgeOutline(
                 color = if (isDarkOrAmoled) {
-                    Color.White.copy(alpha = 0.36f)
+                    Color.White.copy(alpha = 0.22f)
                 } else {
-                    Color(0xFF0F172A).copy(alpha = 0.18f)
+                    Color(0xFF0F172A).copy(alpha = 0.14f)
                 },
-                width = 0.75.dp,
-                topAndBottomStrength = if (isDarkOrAmoled) 0.85f else 0.40f
+                width = 0.7.dp,
+                topAndBottomStrength = 0.35f
             )
-            edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f))
+            edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.10f))
         }
     }
 
@@ -163,12 +172,12 @@ internal fun GlassSelectionPill(
                     .background(color = restingTint, shape = shape)
             )
         }
-        if (isLiquid && canRenderRealGlass && hazeState != null) {
+        if (isLiquid && canRenderRealGlass && hazeState != null && liftAmount > 0.02f) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        alpha = (0.85f + 0.15f * liftAmount).coerceIn(0f, 1f)
+                        alpha = liftAmount
                     }
                     .shadow(
                         elevation = (5f * liftAmount).dp,
