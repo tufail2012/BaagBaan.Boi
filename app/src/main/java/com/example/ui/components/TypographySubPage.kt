@@ -252,6 +252,9 @@ fun TypographySubPage(
     val headerHazeState = remember { HazeState() }
     val headerShape = RoundedCornerShape(percent = 50)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -261,12 +264,18 @@ fun TypographySubPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = headerHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -287,6 +296,13 @@ fun TypographySubPage(
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
                     .align(Alignment.TopCenter)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .verticalScroll(scrollState)
                     .padding(
                         start = 16.dp,
@@ -1218,6 +1234,7 @@ fun TypographySubPage(
             backButtonTestTag = "typography_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
+    }
     }
 }
 

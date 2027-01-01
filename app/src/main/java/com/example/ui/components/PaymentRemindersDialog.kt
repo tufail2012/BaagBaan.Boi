@@ -721,6 +721,9 @@ fun PaymentRemindersDialog(
     })
 
     val pullToRefreshState = rememberPullToRefreshState()
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -732,12 +735,18 @@ fun PaymentRemindersDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -764,7 +773,15 @@ fun PaymentRemindersDialog(
                 },
                 state = pullToRefreshState,
                 showInternalIndicator = false,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -1431,6 +1448,7 @@ fun PaymentRemindersDialog(
                 quickPayItem = null
             }
         )
+    }
     }
 }
 

@@ -700,6 +700,9 @@ fun SettingsScreen(
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) settingsHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -708,10 +711,17 @@ fun SettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = settingsHazeState)
         ) {
             Box(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = settingsHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -731,8 +741,7 @@ fun SettingsScreen(
 
             // Layer B: Scrolling Settings content (sibling AFTER Layer A)
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalAppGlassHazeState provides settingsHazeState
+                LocalWallpaperScreen provides WallpaperScreen.SETTINGS
             ) {
             val overscrollTitleState = rememberIosOverscrollTitleState()
             val settingsOverscrollState = rememberIosElasticOverscrollState()
@@ -741,6 +750,13 @@ fun SettingsScreen(
                 state = settingsListState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = settingsHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .scrollEndHaptic()
                     .nestedScroll(overscrollTitleState.nestedScrollConnection)
                     .iosElasticOverscroll(
@@ -1417,7 +1433,7 @@ fun SettingsScreen(
         // Logout Confirmation Dialog (scoped with real background-only optical glass backdrop)
         if (showLogoutDialog) {
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalAppGlassHazeState provides settingsHazeState
+                LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) settingsHazeState else null)
             ) {
                 MorphAlertDialog(
                     onDismissRequest = { showLogoutDialog = false },
@@ -1460,6 +1476,7 @@ fun SettingsScreen(
                 )
             }
         }
+    }
     }
 }
 

@@ -249,6 +249,9 @@ fun AccountSettingsScreen(
     val hazeState = remember { HazeState() }
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -256,7 +259,15 @@ fun AccountSettingsScreen(
             .testTag("account_settings_screen")
     ) {
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                        Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -277,7 +288,6 @@ fun AccountSettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState)
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalWallpaperScreen provides WallpaperScreen.SETTINGS
@@ -287,6 +297,13 @@ fun AccountSettingsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .iosElasticOverscroll(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -546,7 +563,7 @@ fun AccountSettingsScreen(
     // ==========================================
 
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalAppGlassHazeState provides hazeState
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
     ) {
     deviceToRevoke?.let { target ->
         MorphAlertDialog(
@@ -1029,6 +1046,7 @@ fun AccountSettingsScreen(
                 }
             }
         )
+    }
     }
     }
 }

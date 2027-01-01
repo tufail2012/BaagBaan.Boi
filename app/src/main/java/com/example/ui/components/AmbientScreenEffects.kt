@@ -601,6 +601,9 @@ fun ScreenEffectsSubPage(
         )
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -610,12 +613,18 @@ fun ScreenEffectsSubPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = headerHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -633,6 +642,13 @@ fun ScreenEffectsSubPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .verticalScroll(scrollState)
                         .statusBarsPadding()
                         .padding(top = 60.dp, bottom = navBarBottom + 36.dp)
@@ -895,5 +911,6 @@ fun ScreenEffectsSubPage(
             titleTestTag = "screen_effects_title",
             modifier = Modifier.align(Alignment.TopCenter)
         )
+    }
     }
 }

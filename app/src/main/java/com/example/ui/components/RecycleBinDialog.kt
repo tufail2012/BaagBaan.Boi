@@ -215,22 +215,31 @@ fun RecycleBinDialog(
         val binHazeState = remember { HazeState() }
         val isBinCollapsed by rememberIsLargeTitleCollapsed(binListState)
 
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) binHazeState else null)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(paintBgColor)
         ) {
-            // Scrollable Recovery Content (recorded into sibling backdrop + haze source for floating header)
+            // Scrollable Recovery Content (recorded into separate zIndex=0f background and zIndex=1f content layers for floating header)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .hazeSource(state = binHazeState)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(paintBgColor)
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = binHazeState, zIndex = 0f)
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
                     if (wpActive) {
                         PremiumGlassAmbientBackdrop(
@@ -250,6 +259,13 @@ fun RecycleBinDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = binHazeState, zIndex = 1f)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .statusBarsPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 32.dp),
@@ -292,7 +308,15 @@ fun RecycleBinDialog(
                 } else {
                     LazyColumn(
                         state = binListState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = binHazeState, zIndex = 1f)
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
@@ -867,6 +891,7 @@ fun RecycleBinDialog(
                     }
                 )
             }
+        }
         }
     }
 }

@@ -846,22 +846,30 @@ fun ContactDirectoryDialog(
             isAmoled = contactsIsAmoled
         )
         val pullToRefreshState = rememberPullToRefreshState()
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) contactsHazeState else null)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
         ) {
-        // Single parent Box capturing wallpaper/utility surface + scrolling content for floating header, FAB, and scroll scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
-                .hazeSource(state = contactsHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = contactsHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (contactsWallpaperActive) {
                     PremiumGlassAmbientBackdrop(
@@ -883,6 +891,15 @@ fun ContactDirectoryDialog(
             ) {
                 BrandedPullToRefreshBox(
                     isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = contactsHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        ),
                     onRefresh = {
                         if (isRefreshing) return@BrandedPullToRefreshBox
                         isRefreshing = true
@@ -907,8 +924,7 @@ fun ContactDirectoryDialog(
                         }
                     },
                     state = pullToRefreshState,
-                    showInternalIndicator = false,
-                    modifier = Modifier.fillMaxSize()
+                    showInternalIndicator = false
                 ) {
                     DisablePlatformOverscroll {
                     LazyColumn(
@@ -1928,6 +1944,7 @@ fun ContactDirectoryDialog(
             }
         }
     }
+        }
         } else {
             val liveContact = remember(activeContact, baseContactsList) {
                 baseContactsList.firstOrNull { candidate ->
@@ -2188,6 +2205,9 @@ fun ContactDetailsDialog(
         isAmoled = isAmoled
     )
     // Rendered in-window as a true edge-to-edge full-screen page (zero Dialog clipping)
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) detailHazeState else null)
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2199,12 +2219,18 @@ fun ContactDetailsDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
-                .hazeSource(state = detailHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = detailHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (contactDetailWallpaperActive) {
                     PremiumGlassAmbientBackdrop(
@@ -2221,6 +2247,13 @@ fun ContactDetailsDialog(
                     state = detailListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = detailHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .iosElasticOverscroll(allowTopPull = false),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -3401,6 +3434,7 @@ fun ContactDetailsDialog(
                 }
             }
         )
+    }
     }
 }
 

@@ -338,23 +338,32 @@ fun GlobalSearchResultsScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) searchHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(paintBgColor)
             .testTag("universal_spotlight_search_screen")
     ) {
-        // Scrolling LazyColumn recorded into hazeSource for floating search pill
+        // Background (zIndex=0f) + scrolling LazyColumn (zIndex=1f) recorded separately for floating search pill
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = searchHazeState)
         ) {
             // Background sibling
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = searchHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -370,6 +379,13 @@ fun GlobalSearchResultsScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = searchHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .navigationBarsPadding()
                     .imePadding()
                     .iosElasticOverscroll(),
@@ -1137,6 +1153,7 @@ fun GlobalSearchResultsScreen(
             },
             onDismiss = { itemToDelete = null }
         )
+    }
     }
 }
 

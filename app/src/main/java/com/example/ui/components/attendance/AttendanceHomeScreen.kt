@@ -450,17 +450,26 @@ fun AttendanceHomeScreen(
         isAmoled = isAmoled
     )
     val pullToRefreshState = rememberPullToRefreshState()
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(modifier = Modifier.fillMaxSize().background(if (attWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (attWallpaperActive) Color.Transparent else canvasBg)
-                .hazeSource(state = hazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (attWallpaperActive) Color.Transparent else canvasBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (attWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -487,7 +496,15 @@ fun AttendanceHomeScreen(
                 },
                 state = pullToRefreshState,
                 showInternalIndicator = false,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 DisablePlatformOverscroll {
                     LazyColumn(
@@ -1151,6 +1168,7 @@ fun AttendanceHomeScreen(
                 workerToEdit = null
             }
         )
+    }
     }
 }
 

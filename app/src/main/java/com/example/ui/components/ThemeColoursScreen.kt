@@ -445,22 +445,31 @@ fun ThemeColoursDialog(
                 val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                 val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) themeHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(paintBgColor)
             .testTag("theme_colours_screen")
     ) {
-        // Single parent capturing background + scrolling content for floating header & scrim.
+        // Background (zIndex=0f) + scrolling content (zIndex=1f) captured separately for floating header & scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = themeHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = themeHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -504,7 +513,15 @@ fun ThemeColoursDialog(
                     onOpenScreenEffects = { activeSubPage = AppearanceSubPage.SCREEN_EFFECTS },
                     onOpenSetupWizard = onOpenSetupWizard,
                     isLargeTitleCollapsed = isLargeTitleCollapsed,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = themeHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                 )
             }
         }
@@ -521,6 +538,7 @@ fun ThemeColoursDialog(
             titleTestTag = "theme_colours_title",
             modifier = Modifier.align(Alignment.TopCenter)
         )
+            }
             }
         }
     }

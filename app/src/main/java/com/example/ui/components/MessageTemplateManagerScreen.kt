@@ -164,23 +164,32 @@ fun MessageTemplateManagerScreen(
     val searchPillShape = RoundedCornerShape(percent = 50)
     val cardShape = RoundedCornerShape(20.dp)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) templateHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(paintBgColor)
             .testTag("message_template_manager_screen")
     ) {
-        // Background + scrollable list captured once for floating pill header & blur scrim.
+        // Background (zIndex=0f) + scrollable list (zIndex=1f) captured separately for floating pill header & blur scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(paintBgColor)
-                .hazeSource(state = templateHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = templateHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -198,7 +207,15 @@ fun MessageTemplateManagerScreen(
             ) {
             LazyColumn(
                 state = templateListState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = templateHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -460,6 +477,7 @@ fun MessageTemplateManagerScreen(
             template = template,
             onDismiss = { editingTemplate = null }
         )
+    }
     }
 }
 

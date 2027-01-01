@@ -256,17 +256,26 @@ fun WorkerDetailCalendarScreen(
         isDark = isDark,
         isAmoled = isAmoled
     )
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(modifier = Modifier.fillMaxSize().background(if (workerWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (workerWallpaperActive) Color.Transparent else canvasBg)
-                .hazeSource(state = hazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (workerWallpaperActive) Color.Transparent else canvasBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (workerWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -283,6 +292,13 @@ fun WorkerDetailCalendarScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false)
                         .imePadding(),
@@ -1439,6 +1455,7 @@ fun WorkerDetailCalendarScreen(
                 TextButton(onClick = { advanceToDelete = null }) { Text("Cancel") }
             }
         )
+    }
     }
 }
 

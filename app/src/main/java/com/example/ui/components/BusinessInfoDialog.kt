@@ -188,22 +188,31 @@ fun BusinessInfoDialog(
 
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(paintBgColor)
             .testTag("business_info_page")
     ) {
-        // Scrolling content recorded into the backdrop & haze source for the floating pill header
+        // Scrolling content recorded into separate zIndex=0f backdrop & zIndex=1f content layers for the floating pill header
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = headerHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -224,6 +233,13 @@ fun BusinessInfoDialog(
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
                     .align(Alignment.TopCenter)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .verticalScroll(scrollState)
                     .padding(
                         start = 16.dp,
@@ -765,6 +781,7 @@ fun BusinessInfoDialog(
             backButtonTestTag = "business_info_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
+    }
     }
 }
 

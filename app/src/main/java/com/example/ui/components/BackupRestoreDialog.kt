@@ -468,22 +468,30 @@ fun BackupRestoreDialog(
         val scrollState = rememberScrollState()
         val isVaultCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) vaultHazeState else null)
+        ) {
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(paintBgColor)
         ) {
-            // Scrollable Vault Content recorded into sibling backdrop + haze source for the floating header
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .hazeSource(state = vaultHazeState)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(paintBgColor)
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = vaultHazeState, zIndex = 0f)
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
                     if (wpActive) {
                         PremiumGlassAmbientBackdrop(
@@ -502,6 +510,13 @@ fun BackupRestoreDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = vaultHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .verticalScroll(scrollState)
                         .imePadding()
                         .navigationBarsPadding()
@@ -1556,6 +1571,7 @@ fun BackupRestoreDialog(
                     }
                 )
             }
+        }
         }
     }
 }

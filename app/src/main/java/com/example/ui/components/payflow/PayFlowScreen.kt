@@ -594,6 +594,9 @@ fun PayFlowScreen(
                 isAmoled = isAmoled
             )
             val payFlowPullToRefreshState = rememberPullToRefreshState()
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -604,16 +607,19 @@ fun PayFlowScreen(
                     .iosSwipeBack(enabled = !searchExpanded, onBack = onBack)
                     .testTag("payflow_home_screen")
             ) {
-                // Composite capture: Layer A (closed background-only) + Layer B (scrolling content)
-                // so floating Top Bar (Back/Share), Bottom Scrim, FAB & Search refract live wallpaper + cards.
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(state = headerHazeState)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
                         if (payflowWallpaperActive) {
                             com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -631,13 +637,21 @@ fun PayFlowScreen(
                         }
                     }
 
-                    // Layer B: Scrollable content (cards/pills sample ONLY ambientBackdrop)
+                    // Layer B: Scrollable content (cards/pills sample ONLY Layer 0 backdrop)
                     BrandedPullToRefreshBox(
                         isRefreshing = isSyncing,
                         onRefresh = { viewModel.refreshFromCloud() },
                         state = payFlowPullToRefreshState,
                         showInternalIndicator = false,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
                         val overscrollTitleState = rememberIosOverscrollTitleState()
                         val payflowOverscrollState = rememberIosElasticOverscrollState()
@@ -1605,6 +1619,7 @@ fun PayFlowScreen(
                         }
                     )
                 }
+            }
             }
         }
     }

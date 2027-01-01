@@ -374,6 +374,9 @@ fun QrScannerDialog(
             MaterialLookPreference.enabled
         )
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) qrHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -386,7 +389,13 @@ fun QrScannerDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                        .hazeSource(state = qrHazeState)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = qrHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -1031,5 +1040,6 @@ fun QrScannerDialog(
             // Balanced right spacer matching IconButton 48.dp width
             Spacer(modifier = Modifier.size(48.dp))
         }
+    }
     }
 }

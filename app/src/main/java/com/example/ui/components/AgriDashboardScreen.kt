@@ -118,10 +118,7 @@ fun AgriDashboardScreen(
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
-    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
-    if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
-        logMissingHazeSource("AgriDashboardScreen")
-    }
+    val effectiveHazeState = hazeState ?: remember { HazeState() }
     val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
     listState.rememberScrollHapticFeedback()
@@ -272,30 +269,28 @@ fun AgriDashboardScreen(
 
     val pullToRefreshState = rememberPullToRefreshState()
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) effectiveHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(baseBgColor)
             .testTag("orchard_command_center_dashboard")
     ) {
-        // Parent layer captured into hazeSource for the floating capsule header & scroll scrim
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (effectiveHazeState != null &&
-                        (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())
-                    ) {
-                        Modifier.hazeSource(state = effectiveHazeState)
-                    } else {
-                        Modifier
-                    }
-                )
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Childless sibling background
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 DashboardAtmosphereCanvas(
                     accentColor = dashboardAccent,
@@ -324,7 +319,15 @@ fun AgriDashboardScreen(
                 },
                 state = pullToRefreshState,
                 showInternalIndicator = false,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -604,6 +607,7 @@ fun AgriDashboardScreen(
                 .align(Alignment.TopCenter)
                 .zIndex(100f)
         )
+    }
     }
 }
 

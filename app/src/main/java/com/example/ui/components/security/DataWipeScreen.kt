@@ -423,6 +423,9 @@ fun DataWipeScreen(
         }
     }
 
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -430,7 +433,15 @@ fun DataWipeScreen(
             .background(paintBgColor)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                        Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -451,17 +462,22 @@ fun DataWipeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState)
         ) {
             CompositionLocalProvider(
-                LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalAppGlassHazeState provides hazeState
+                LocalWallpaperScreen provides WallpaperScreen.SETTINGS
             ) {
                 DisablePlatformOverscroll {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .iosElasticOverscroll(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -778,7 +794,7 @@ fun DataWipeScreen(
         // Tiered Identity Verification Dialog (renders with real optical Liquid Glass)
         if (showAuthDialog) {
             CompositionLocalProvider(
-                LocalAppGlassHazeState provides hazeState
+                LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
             ) {
                 val closeAuthDialog = {
                     if (!isVerifying) {
@@ -1135,7 +1151,7 @@ fun DataWipeScreen(
         // Non-dismissible wiping progress dialog
         if (isWiping) {
             CompositionLocalProvider(
-                LocalAppGlassHazeState provides hazeState
+                LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
             ) {
                 MorphAlertDialog(
                     onDismissRequest = { /* Non-dismissible while erasing */ },
@@ -1173,6 +1189,7 @@ fun DataWipeScreen(
                 )
             }
         }
+    }
     }
 }
 

@@ -429,6 +429,9 @@ fun PayFlowPartyDetailScreen(
         isDark = isDark,
         isAmoled = isAmoled
     )
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -439,16 +442,19 @@ fun PayFlowPartyDetailScreen(
             .iosSwipeBack(enabled = true, onBack = onBack)
             .testTag("payflow_party_detail_screen")
     ) {
-        // Composite capture: Layer A (closed background-only) + Layer B (scrolling content)
-        // so floating Top Bar (Back/Edit/Delete), Bottom Scrim & Dock refract live wallpaper + cards.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(state = headerHazeState)
+            modifier = Modifier.fillMaxSize()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (detailWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -466,12 +472,19 @@ fun PayFlowPartyDetailScreen(
                 }
             }
 
-            // Layer B: Scrollable content (cards/pills sample ONLY ambientBackdrop)
+            // Layer B: Scrollable content (cards/pills sample ONLY Layer 0 backdrop)
             DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .widthIn(max = 680.dp)
                         .align(Alignment.TopCenter)
                         .iosElasticOverscroll(allowTopPull = false),
@@ -1815,6 +1828,7 @@ fun PayFlowPartyDetailScreen(
             triggerKey = settleBurstCount,
             modifier = Modifier.fillMaxSize()
         )
+    }
     }
 }
 

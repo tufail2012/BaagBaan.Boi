@@ -321,6 +321,9 @@ fun ColorPalettesSubPage(
     val headerHazeState = remember { HazeState() }
     val headerShape = RoundedCornerShape(percent = 50)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -330,12 +333,18 @@ fun ColorPalettesSubPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = headerHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -356,6 +365,13 @@ fun ColorPalettesSubPage(
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
                     .align(Alignment.TopCenter)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
@@ -924,6 +940,7 @@ fun ColorPalettesSubPage(
                 }
             )
         }
+    }
     }
 }
 

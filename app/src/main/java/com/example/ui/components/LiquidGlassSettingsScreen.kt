@@ -188,6 +188,9 @@ fun LiquidGlassSettingsScreen(
     val largeTitleTopPadding = rememberIosLargeTitleContentTopPadding()
     val pageTitle = if (showAdvancedPage) "Advanced Glass" else "Liquid Glass"
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) headerHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -198,14 +201,20 @@ fun LiquidGlassSettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(paintBg)
-                .hazeSource(state = headerHazeState),
+                .background(paintBg),
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(paintBg),
+                    .background(paintBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    ),
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -224,6 +233,13 @@ fun LiquidGlassSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = headerHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .iosElasticOverscroll()
                     .verticalScroll(scrollState)
                     .windowInsetsPadding(WindowInsets.navigationBars)
@@ -1443,6 +1459,7 @@ fun LiquidGlassSettingsScreen(
                 showStyleDialog = false
             },
         )
+    }
     }
 }
 

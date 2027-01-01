@@ -238,17 +238,26 @@ fun DailyMarkingScreen(
         isDark = isDark,
         isAmoled = isAmoled
     )
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null)
+    ) {
     Box(modifier = Modifier.fillMaxSize().background(if (dailyWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
-                .hazeSource(state = hazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (dailyWallpaperActive) {
                     com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -265,6 +274,13 @@ fun DailyMarkingScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false),
                     contentPadding = PaddingValues(
@@ -725,6 +741,7 @@ fun DailyMarkingScreen(
                 TextButton(onClick = { showConfirmClearDialog = false }) { Text("Cancel") }
             }
         )
+    }
     }
 }
 

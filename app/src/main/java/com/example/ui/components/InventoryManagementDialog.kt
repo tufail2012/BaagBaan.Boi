@@ -383,6 +383,9 @@ fun InventoryManagementDialog(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) inventoryHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -392,11 +395,17 @@ fun InventoryManagementDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = inventoryHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = inventoryHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 PremiumGlassAmbientBackdrop(
                     accentColor = inventoryAccent,
@@ -429,7 +438,15 @@ fun InventoryManagementDialog(
                     },
                     state = pullToRefreshState,
                     showInternalIndicator = false,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = inventoryHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
                     DisablePlatformOverscroll {
                         LazyColumn(
@@ -1050,6 +1067,7 @@ fun InventoryManagementDialog(
                 }
             }
         )
+    }
     }
 }
 

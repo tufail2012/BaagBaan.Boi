@@ -264,6 +264,9 @@ fun SeasonalRemindersDialog(
 
     BackHandler(onBack = onDismiss)
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) seasonalHazeState else null)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -271,15 +274,21 @@ fun SeasonalRemindersDialog(
             .then(if (wpActive) Modifier else Modifier.background(seasonalBgBrush))
             .testTag("seasonal_reminders_dialog")
     ) {
-        // Outer content Box recorded into hazeSource + seasonalOverlayBackdrop for floating overlays outside it.
+        // Outer content Box without hazeSource; background uses zIndex=0f and LazyColumn uses zIndex=1f.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = seasonalHazeState)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                            Modifier.hazeSource(state = seasonalHazeState, zIndex = 0f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -303,6 +312,13 @@ fun SeasonalRemindersDialog(
                     state = seasonalListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                Modifier.hazeSource(state = seasonalHazeState, zIndex = 1f)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .iosElasticOverscroll(allowTopPull = true, allowBottomPull = true),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(
@@ -611,6 +627,7 @@ fun SeasonalRemindersDialog(
                 }
             }
         )
+    }
     }
 }
 
