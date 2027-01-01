@@ -466,11 +466,6 @@ fun Modifier.modernFormCardSurface(
 ): Modifier {
     val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     if (isNewEntryLiquidGlassEnabled()) {
-        val glassVeil = if (isDark || isAmoled) {
-            Color(0xFF0F1420).copy(alpha = 0.36f)
-        } else {
-            Color.White.copy(alpha = 0.48f)
-        }
         val rimBrush = if (useLightDarkEdge) {
             lightDarkGlassEdgeBrush()
         } else {
@@ -488,7 +483,6 @@ fun Modifier.modernFormCardSurface(
                 shape = shape,
                 area = com.example.ui.theme.LiquidGlassArea.NEW_ENTRY_FORMS
             )
-            .background(glassVeil, shape)
             .border(if (useLightDarkEdge) 0.85.dp else 0.9.dp, rimBrush, shape)
     }
     val bg = matteStudioCardColor(isDark = isDark, isAmoled = isAmoled)

@@ -17,11 +17,11 @@ import com.example.ui.components.AgriBottomNav
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.EaseInCubic
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.example.ui.components.AgriHeader
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.PruningSubTabs
@@ -272,7 +272,6 @@ class GreetingScreenshotTest {
     composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/booking_varieties_expanded_dark.png")
   }
 
-  @OptIn(ExperimentalHazeMaterialsApi::class)
   @Test
   fun agri_bottom_nav_liquid_glass_screenshot() {
     composeTestRule.setContent {
@@ -325,7 +324,6 @@ class GreetingScreenshotTest {
     composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/agri_bottom_nav_liquid_glass.png")
   }
 
-  @OptIn(ExperimentalHazeMaterialsApi::class)
   @Test
   fun agri_bottom_nav_liquid_glass_light_screenshot() {
     composeTestRule.setContent {
@@ -378,7 +376,6 @@ class GreetingScreenshotTest {
     composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/agri_bottom_nav_liquid_glass_light.png")
   }
 
-  @OptIn(ExperimentalHazeMaterialsApi::class)
   @Test
   fun blur_floor_local_plants_accent_screenshot() {
     composeTestRule.setContent {
@@ -411,17 +408,19 @@ class GreetingScreenshotTest {
             .fillMaxWidth()
             .height(170.dp)
             .align(Alignment.BottomCenter)
-            .hazeEffect(
-              state = hazeState,
-              style = HazeMaterials.ultraThin(pageBackgroundColor)
-            ) {
-              progressive = HazeProgressive.verticalGradient(
-                easing = EaseInCubic,
-                startIntensity = 0f,
-                endIntensity = 0.75f
-              )
-              noiseFactor = 0f
-            }
+            .hazeBlur(
+              input = HazeInput.Sources(hazeState),
+              style = HazeMaterials.ultraThin(pageBackgroundColor).then {
+                progressive(
+                  HazeProgressive.verticalGradient(
+                    easing = EaseInCubic,
+                    startIntensity = 0f,
+                    endIntensity = 0.75f
+                  )
+                )
+                noiseFactor(0f)
+              }
+            )
         )
 
         AgriBottomNav(
@@ -436,7 +435,6 @@ class GreetingScreenshotTest {
     composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/blur_floor_local_plants.png")
   }
 
-  @OptIn(ExperimentalHazeMaterialsApi::class)
   @Test
   fun blur_floor_site_visit_accent_screenshot() {
     composeTestRule.setContent {
@@ -469,17 +467,19 @@ class GreetingScreenshotTest {
             .fillMaxWidth()
             .height(170.dp)
             .align(Alignment.BottomCenter)
-            .hazeEffect(
-              state = hazeState,
-              style = HazeMaterials.ultraThin(pageBackgroundColor)
-            ) {
-              progressive = HazeProgressive.verticalGradient(
-                easing = EaseInCubic,
-                startIntensity = 0f,
-                endIntensity = 0.75f
-              )
-              noiseFactor = 0f
-            }
+            .hazeBlur(
+              input = HazeInput.Sources(hazeState),
+              style = HazeMaterials.ultraThin(pageBackgroundColor).then {
+                progressive(
+                  HazeProgressive.verticalGradient(
+                    easing = EaseInCubic,
+                    startIntensity = 0f,
+                    endIntensity = 0.75f
+                  )
+                )
+                noiseFactor(0f)
+              }
+            )
         )
 
         AgriBottomNav(

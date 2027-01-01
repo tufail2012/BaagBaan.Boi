@@ -1023,10 +1023,39 @@ fun AgriCropMainScreen(
                     )
 
                     Box(
-                        modifier = modifier
+                        modifier = modifier.fillMaxSize()
+                    ) {
+                    Box(
+                        modifier = Modifier
                             .fillMaxSize()
                             .background(rootBgBrush)
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                    Modifier.hazeSource(state = hazeState, zIndex = 0f)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
+                        if (!selectedService.equals("Bookings", ignoreCase = true) &&
+                            !selectedService.equals("Attendance", ignoreCase = true)
+                        ) {
+                            val currentTabCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
+                            val isCurrentTabGarden = currentTabCategory.equals("Garden Planning", ignoreCase = true)
+                            val isRecordsActiveNow = if (isCurrentTabGarden) gardenTabIndex == 1 else viewMode != 0
+                            val mainWallpaperScreen = if (isRecordsActiveNow) {
+                                com.example.ui.theme.WallpaperScreen.RECORDS
+                            } else {
+                                com.example.ui.theme.WallpaperScreen.NEW_ENTRY
+                            }
+                            PremiumGlassAmbientBackdrop(
+                                accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                screen = mainWallpaperScreen
+                            )
+                        }
+                    }
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = Color.Transparent,
@@ -1043,7 +1072,7 @@ fun AgriCropMainScreen(
                                         .fillMaxSize()
                                         .then(
                                             if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
-                                                Modifier.hazeSource(state = hazeState)
+                                                Modifier.hazeSource(state = hazeState, zIndex = 1f)
                                             } else {
                                                 Modifier
                                             }
@@ -1055,22 +1084,6 @@ fun AgriCropMainScreen(
                                     UserAttendanceSection(viewModel = userDashboardViewModel)
                                 } else {
                                     Box(modifier = Modifier.fillMaxSize()) {
-                                        Box(modifier = Modifier.fillMaxSize()) {
-                                            val currentTabCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
-                                            val isCurrentTabGarden = currentTabCategory.equals("Garden Planning", ignoreCase = true)
-                                            val isRecordsActiveNow = if (isCurrentTabGarden) gardenTabIndex == 1 else viewMode != 0
-                                            val mainWallpaperScreen = if (isRecordsActiveNow) {
-                                                com.example.ui.theme.WallpaperScreen.RECORDS
-                                            } else {
-                                                com.example.ui.theme.WallpaperScreen.NEW_ENTRY
-                                            }
-                                            PremiumGlassAmbientBackdrop(
-                                                accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                screen = mainWallpaperScreen
-                                            )
-                                        }
 
                                         val overlayReducedMotion = remember(context) {
                                             IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled

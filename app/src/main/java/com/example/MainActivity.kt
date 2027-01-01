@@ -338,10 +338,20 @@ class MainActivity : FragmentActivity() {
                                 Color.Transparent
                             }
                             Box(
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                            Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(rootBgColor)
-                            ) {
+                                    .then(
+                                        if (attachRootHazeSource) {
+                                            Modifier.hazeSource(state = rootHazeState, zIndex = 0f)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            )
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -352,7 +362,7 @@ class MainActivity : FragmentActivity() {
                                         .fillMaxSize()
                                         .then(
                                             if (attachRootHazeSource) {
-                                                Modifier.hazeSource(state = rootHazeState)
+                                                Modifier.hazeSource(state = rootHazeState, zIndex = 1f)
                                             } else {
                                                 Modifier
                                             }

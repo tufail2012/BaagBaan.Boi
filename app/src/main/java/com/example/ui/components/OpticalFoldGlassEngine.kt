@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -205,66 +206,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
         activeHazeState != null
 
     if (useHazeGlass) {
-        // Scrolling cards, form sections, and input fields render in-place so input text stays
-        // razor-sharp and pager/tab animations stay locked cleanly inside their own containers.
-        val useInPlaceSurface = !isSheet && !isMenu && (
-            !allowOverlayGlass ||
-                area == LiquidGlassArea.RECORDS_AND_CARDS ||
+        val clarity = config.glassClarity.coerceIn(-1f, 1f)
+        val isAmoled = isAppInAmoledMode()
+        val isCardOrForm = !isSheet && !isMenu && (
+            area == LiquidGlassArea.RECORDS_AND_CARDS ||
                 area == LiquidGlassArea.NEW_ENTRY_FORMS ||
                 area == LiquidGlassArea.DASHBOARD_AND_TOOLS
             )
-        if (useInPlaceSurface) {
-            val isAmoled = isAppInAmoledMode()
-            val clarity = config.glassClarity.coerceIn(-1f, 1f)
-            val baseCardColor = if (isDarkOrAmoled) Color(0xFF161A22) else Color.White
-            val baseCardAlpha = when {
-                isAmoled -> 0.78f
-                isDarkOrAmoled -> 0.72f
-                else -> 0.84f
-            }
-            val clarityAdjustedAlpha = when {
-                clarity < 0f -> (baseCardAlpha + (-clarity) * 0.14f).coerceIn(0.45f, 0.94f)
-                clarity > 0f -> (baseCardAlpha * (1f - clarity * 0.34f)).coerceIn(0.42f, 0.92f)
-                else -> baseCardAlpha
-            }
-            val hasCustomCardTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
-                config.surfaceTintColor != Color.Unspecified &&
-                config.surfaceTintColor.alpha > 0f &&
-                config.surfaceOpacity > 0.01f
-            val cardSurfaceColor = if (hasCustomCardTint) {
-                androidx.compose.ui.graphics.lerp(
-                    baseCardColor,
-                    config.surfaceTintColor.copy(alpha = 1f),
-                    (config.surfaceOpacity * 0.25f).coerceIn(0f, 0.32f)
-                ).copy(alpha = clarityAdjustedAlpha)
-            } else {
-                baseCardColor.copy(alpha = clarityAdjustedAlpha)
-            }
-            val cardRimBrush = when {
-                isDarkOrAmoled -> Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        Color.White.copy(alpha = 0.06f),
-                        Color.White.copy(alpha = 0.12f)
-                    )
-                )
-                lightDarkEdgesActive -> lightDarkGlassEdgeBrush()
-                else -> Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.10f),
-                        Color.Black.copy(alpha = 0.05f),
-                        Color.Black.copy(alpha = 0.12f)
-                    )
-                )
-            }
-            return this
-                .clip(shape)
-                .background(cardSurfaceColor, shape)
-                .border(width = 0.75.dp, brush = cardRimBrush, shape = shape)
-        }
-
-        val clarity = config.glassClarity.coerceIn(-1f, 1f)
-        val isAmoled = isAppInAmoledMode()
         val effectiveTintAlpha = when {
             clarity < 0f -> {
                 val frostT = -clarity
@@ -288,14 +236,28 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val animationsEnabled = DisplayPreferences.animationsEnabled
         val isReducedMotion = IosMotion.isReducedMotion(context)
         val enablePressedInteraction = isInteractiveArea && animationsEnabled && !isReducedMotion
-        val useClearStyle = !isSheet && !isMenu && clarity >= 0.85f
         val customTintColor = config.surfaceTintColor
+
+        val themeContainer = MaterialTheme.colorScheme.surfaceContainerHigh
+        val themePrimaryTint = MaterialTheme.colorScheme.primaryContainer
+        val themePrimary = MaterialTheme.colorScheme.primary
+        val uiColoredBase = remember(themeContainer, themePrimaryTint, themePrimary, isDarkOrAmoled) {
+            androidx.compose.ui.graphics.lerp(
+                androidx.compose.ui.graphics.lerp(
+                    themeContainer,
+                    themePrimaryTint,
+                    if (isDarkOrAmoled) 0.42f else 0.34f
+                ),
+                themePrimary,
+                if (isDarkOrAmoled) 0.22f else 0.14f
+            )
+        }
 
         val resolvedHazeGlassStyle = remember(
             shape,
             isSheet,
             isMenu,
-            useClearStyle,
+            isCardOrForm,
             clarity,
             isDarkOrAmoled,
             isAmoled,
@@ -303,39 +265,50 @@ internal fun Modifier.opticalFoldLiquidGlass(
             hasExplicitCustomTint,
             customTintColor,
             effectiveTintAlpha,
-            enablePressedInteraction
+            enablePressedInteraction,
+            themeContainer,
+            themePrimary,
+            uiColoredBase
         ) {
-            val baseStyle = if (useClearStyle) HazeGlassStyle.clear else HazeGlassStyle.regular
-            val resolvedBgColor = if (isDarkOrAmoled) {
-                if (isAmoled) Color.Black else Color(0xFF101216)
-            } else {
-                Color.White
-            }
+            val baseStyle = if (isSheet || isMenu) HazeGlassStyle.regular else HazeGlassStyle.clear
+            val isFloatingChrome = !isSheet && !isMenu && !isCardOrForm
             val resolvedTint = when {
                 isSheet || isMenu -> {
-                    if (isDarkOrAmoled) {
-                        (if (isAmoled) Color(0xFF0E1016) else Color(0xFF161922)).copy(
-                            alpha = if (isAmoled) 0.86f else if (isMenu) 0.80f else 0.84f
-                        )
+                    androidx.compose.ui.graphics.lerp(
+                        if (isDarkOrAmoled) (if (isAmoled) Color(0xFF0E1016) else themeContainer) else Color.White,
+                        uiColoredBase,
+                        0.24f
+                    ).copy(alpha = if (isAmoled) 0.84f else if (isMenu) 0.78f else 0.82f)
+                }
+                isCardOrForm -> {
+                    if (hasExplicitCustomTint) {
+                        customTintColor.copy(alpha = effectiveTintAlpha)
                     } else {
-                        Color.White.copy(alpha = if (isMenu) 0.78f else 0.84f)
+                        uiColoredBase.copy(alpha = effectiveTintAlpha.coerceIn(0.06f, 0.30f))
                     }
                 }
-                hasExplicitCustomTint -> customTintColor.copy(alpha = effectiveTintAlpha)
-                useClearStyle && isLightMode -> Color.White.copy(alpha = 0.20f)
-                isDarkOrAmoled -> {
-                    (if (isAmoled) Color(0xFF0E1016) else Color(0xFF181C24)).copy(
-                        alpha = (0.34f - clarity * 0.18f).coerceIn(0.12f, 0.62f)
-                    )
+                else -> {
+                    if (hasExplicitCustomTint) {
+                        customTintColor.copy(alpha = (effectiveTintAlpha * 0.45f).coerceIn(0.08f, 0.28f))
+                    } else {
+                        uiColoredBase.copy(alpha = effectiveTintAlpha.coerceIn(0.06f, 0.24f))
+                    }
                 }
-                else -> Color.White.copy(alpha = (0.28f - clarity * 0.16f).coerceIn(0.08f, 0.56f))
             }
-            val resolvedEdgeOutlineColor = when {
-                isDarkOrAmoled -> Color.White.copy(alpha = 0.22f)
-                useClearStyle && isLightMode -> Color.Black.copy(alpha = if (lightDarkEdgesActive) 0.26f else 0.14f)
-                lightDarkEdgesActive -> Color.Black.copy(alpha = 0.26f)
-                else -> Color.Black.copy(alpha = 0.12f)
+            val resolvedEdgeOutlineColor = if (isFloatingChrome) {
+                when {
+                    isDarkOrAmoled -> Color.White.copy(alpha = 0.32f)
+                    lightDarkEdgesActive -> Color.Black.copy(alpha = 0.34f)
+                    else -> themePrimary.copy(alpha = 0.26f)
+                }
+            } else {
+                when {
+                    isDarkOrAmoled -> androidx.compose.ui.graphics.lerp(Color.White, themePrimary, 0.30f).copy(alpha = 0.34f)
+                    lightDarkEdgesActive -> Color.Black.copy(alpha = 0.26f)
+                    else -> themePrimary.copy(alpha = 0.28f)
+                }
             }
+            val resolvedEdgeOutlineWidth = if (isFloatingChrome) 0.75.dp else 0.8.dp
             val resolvedFallbackColor = if (isDarkOrAmoled) Color(0xE6161922) else Color(0xEBF5F7FA)
 
             baseStyle.then {
@@ -351,24 +324,53 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         )
                     )
                 }
-                if (isSheet || isMenu) {
-                    optics {
-                        copy(
+                optics {
+                    when {
+                        isSheet || isMenu -> copy(
                             blurRadius = OpticalSizeValue.Fixed(if (isSheet) 26.dp else 22.dp),
                             refractionStrength = if (isSheet) 0.25f else 0.45f,
-                            refractionFoldStrength = if (isSheet) 0.15f else 0.35f
+                            refractionFoldStrength = 0f
+                        )
+                        isCardOrForm -> copy(
+                            blurRadius = OpticalSizeValue.Fixed(2.dp),
+                            refractionStrength = 0.65f,
+                            refractionFoldStrength = 0.38f
+                        )
+                        else -> copy(
+                            blurRadius = OpticalSizeValue.Fixed(1.25.dp),
+                            refractionStrength = 0.90f,
+                            refractionFoldStrength = 0.62f
                         )
                     }
                 }
-                backgroundColor(resolvedBgColor)
-                chromaticAberrationStrength(0f)
-                tint(resolvedTint)
-                rimHighlight(
-                    intensity = if (isDarkOrAmoled) 0.50f else 0.40f,
-                    width = 1.dp,
-                    sides = 0.65f
+                backgroundColor(Color.Transparent)
+                chromaticAberrationStrength(if (isFloatingChrome) 0.04f else 0f)
+                specularIntensity(
+                    if (isFloatingChrome) {
+                        if (isDarkOrAmoled) 0.65f else 0.58f
+                    } else {
+                        if (isDarkOrAmoled) 0.62f else 0.56f
+                    }
                 )
-                edgeOutline(color = resolvedEdgeOutlineColor, width = 0.75.dp)
+                tint(resolvedTint)
+                when {
+                    isSheet || isMenu -> rimHighlight(
+                        intensity = if (isDarkOrAmoled) 0.85f else 0.75f,
+                        width = 1.25.dp,
+                        sides = 0.75f
+                    )
+                    isCardOrForm -> rimHighlight(
+                        intensity = if (isDarkOrAmoled) 0.72f else 0.65f,
+                        width = 1.dp,
+                        sides = 0.25f
+                    )
+                    else -> rimHighlight(
+                        intensity = if (isDarkOrAmoled) 0.90f else 0.85f,
+                        width = 1.2.dp,
+                        sides = 0.25f
+                    )
+                }
+                edgeOutline(color = resolvedEdgeOutlineColor, width = resolvedEdgeOutlineWidth)
                 fallbackColor(resolvedFallbackColor)
                 if (enablePressedInteraction) {
                     pressed {
