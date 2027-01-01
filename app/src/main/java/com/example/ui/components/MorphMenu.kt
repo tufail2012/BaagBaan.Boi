@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -948,7 +949,10 @@ private fun MorphPanel(
         }
     )
     val menuRimBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.22f) else Color(0x240F172A)
-    val surfaceModifier = when {
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides (effectiveHazeState ?: LocalAppGlassHazeState.current)
+    ) {
+        val surfaceModifier = when {
         panelModifier != Modifier -> panelModifier
         isInSeparatePopupWindow -> {
             val useTranslucentPopup = isMaterialLook || (LiquidGlassPreference.enabled && menusGlassEnabled)
@@ -1115,6 +1119,7 @@ private fun MorphPanel(
                 },
             content = content,
         )
+    }
     }
 }
 
