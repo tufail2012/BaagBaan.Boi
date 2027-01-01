@@ -69,7 +69,8 @@ fun Modifier.liquidGlassNav(
     shape: CornerBasedShape,
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
-    allowOverlayGlass: Boolean = false
+    allowOverlayGlass: Boolean = false,
+    asCardSurface: Boolean = false
 ): Modifier {
     val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
     val areaDisabled = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)
@@ -90,6 +91,7 @@ fun Modifier.liquidGlassNav(
         shape = shape,
         isMenu = isMenu,
         area = area,
-        allowOverlayGlass = allowOverlayGlass
+        allowOverlayGlass = allowOverlayGlass,
+        asCardSurface = asCardSurface
     )
 }

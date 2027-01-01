@@ -118,26 +118,26 @@ internal fun GlassSelectionPill(
                 copy(
                     blurRadius = OpticalSizeValue.Fixed(0.dp),
                     refractionStrength = 0.95f,
-                    refractionFoldStrength = 0.16f
+                    refractionFoldStrength = 0f
                 )
             }
             backgroundColor(Color.Transparent)
             tint(Color.Transparent)
             whitePoint(if (isDarkOrAmoled) -0.02f else 0f)
             contrast(0.08f)
-            chromaMultiplier(1.08f)
-            chromaticAberrationStrength(0.07f)
-            specularIntensity(if (isDarkOrAmoled) 0.72f else 0.62f)
+            chromaMultiplier(1.0f)
+            chromaticAberrationStrength(0.03f)
+            specularIntensity(if (isDarkOrAmoled) 0.42f else 0.36f)
             rimHighlight(
-                intensity = if (isDarkOrAmoled) 0.90f else 0.80f,
-                width = 1.2.dp,
+                intensity = if (isDarkOrAmoled) 0.50f else 0.45f,
+                width = 1.0.dp,
                 sides = 0.35f
             )
             edgeOutline(
                 color = if (isDarkOrAmoled) {
-                    Color.White.copy(alpha = 0.42f)
+                    Color.White.copy(alpha = 0.30f)
                 } else {
-                    Color.White.copy(alpha = 0.60f)
+                    Color.White.copy(alpha = 0.34f)
                 },
                 width = 0.75.dp
             )

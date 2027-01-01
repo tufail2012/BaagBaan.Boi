@@ -192,7 +192,8 @@ internal fun Modifier.opticalFoldLiquidGlass(
     isSheet: Boolean = false,
     allowOverlayGlass: Boolean = true,
     touchState: OpticalTouchState? = null,
-    fuseNeighbor: OpticalFuseNeighbor? = null
+    fuseNeighbor: OpticalFuseNeighbor? = null,
+    asCardSurface: Boolean = false
 ): Modifier {
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val isLightMode = !isDarkOrAmoled
@@ -209,7 +210,8 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
         val isAmoled = isAppInAmoledMode()
         val isCardOrForm = !isSheet && !isMenu && (
-            area == LiquidGlassArea.RECORDS_AND_CARDS ||
+            asCardSurface ||
+                area == LiquidGlassArea.RECORDS_AND_CARDS ||
                 area == LiquidGlassArea.NEW_ENTRY_FORMS ||
                 area == LiquidGlassArea.DASHBOARD_AND_TOOLS
             )
@@ -351,17 +353,18 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         isMenu -> copy(
                             blurRadius = OpticalSizeValue.Fixed(4.dp),
                             refractionStrength = 0.78f,
-                            refractionFoldStrength = 0.16f
+                            refractionFoldStrength = 0f
                         )
                         isCardOrForm -> copy(
                             blurRadius = OpticalSizeValue.Fixed(1.5.dp),
                             refractionStrength = 0.72f,
-                            refractionFoldStrength = 0.12f
+                            refractionFoldStrength = 0f
                         )
                         else -> copy(
                             blurRadius = OpticalSizeValue.Fixed(1.25.dp),
-                            refractionStrength = 0.92f,
-                            refractionFoldStrength = 0.62f
+                            refractionStrength = 0.95f,
+                            refractionDisplacement = 64.dp,
+                            refractionFoldStrength = 0f
                         )
                     }
                 }
@@ -369,21 +372,21 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 if (!isSheet) {
                     whitePoint(if (isDarkOrAmoled) 0f else -0.02f)
                     contrast(if (isFloatingChrome || isMenu) 0.08f else 0.06f)
-                    chromaMultiplier(if (isFloatingChrome) 1.08f else if (isMenu) 1.06f else 1.04f)
+                    chromaMultiplier(if (isFloatingChrome) 1.08f else 1.0f)
                 }
                 chromaticAberrationStrength(
                     when {
                         isFloatingChrome -> 0.06f
-                        isMenu -> 0.05f
-                        isCardOrForm -> 0.03f
+                        isMenu -> 0.02f
+                        isCardOrForm -> 0.0f
                         else -> 0f
                     }
                 )
                 specularIntensity(
-                    if (isFloatingChrome) {
-                        if (isDarkOrAmoled) 0.55f else 0.42f
-                    } else {
-                        if (isDarkOrAmoled) 0.62f else 0.56f
+                    when {
+                        isFloatingChrome -> if (isDarkOrAmoled) 0.55f else 0.42f
+                        isSheet -> if (isDarkOrAmoled) 0.62f else 0.56f
+                        else -> if (isDarkOrAmoled) 0.42f else 0.36f
                     }
                 )
                 tint(resolvedTint)
@@ -394,13 +397,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         sides = 0.75f
                     )
                     isMenu -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.80f else 0.70f,
-                        width = 1.1.dp,
+                        intensity = if (isDarkOrAmoled) 0.55f else 0.50f,
+                        width = 0.9.dp,
                         sides = 0.35f
                     )
                     isCardOrForm -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.72f else 0.65f,
-                        width = 1.dp,
+                        intensity = if (isDarkOrAmoled) 0.50f else 0.45f,
+                        width = 0.8.dp,
                         sides = 0.25f
                     )
                     else -> rimHighlight(

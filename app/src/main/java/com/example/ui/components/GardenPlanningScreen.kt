@@ -671,7 +671,7 @@ private fun Modifier.formLiquidGlassContainer(
     val container = MaterialTheme.colorScheme.surface
     return this
         .clip(shape)
-        .liquidGlassNav(shape = shape)
+        .liquidGlassNav(shape = shape, asCardSurface = true)
         .then(
             if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                 if (hazeState != null) {

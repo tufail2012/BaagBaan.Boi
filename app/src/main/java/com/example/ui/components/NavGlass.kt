@@ -30,7 +30,8 @@ fun Modifier.navLiquidGlass(
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
     maxSurfaceOpacity: Float = 1f,
     isSheet: Boolean = false,
-    allowOverlayGlass: Boolean = true
+    allowOverlayGlass: Boolean = true,
+    asCardSurface: Boolean = false
 ): Modifier {
     if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)) {
         val flatBg = if (isAppInAmoledMode()) {
@@ -56,6 +57,7 @@ fun Modifier.navLiquidGlass(
         isMenu = isMenu,
         area = area,
         isSheet = isSheet,
-        allowOverlayGlass = allowOverlayGlass
+        allowOverlayGlass = allowOverlayGlass,
+        asCardSurface = asCardSurface
     )
 }
