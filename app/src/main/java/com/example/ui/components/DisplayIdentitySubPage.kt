@@ -23,8 +23,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,7 +115,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -483,22 +480,24 @@ fun DisplayIdentitySubPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(106.dp)
-                                    .pointerInput(iconOptions) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                isIconWheelUnlocked = true
+                                    .wheelHoldAndDrag(
+                                        listState = iconListState,
+                                        isHorizontal = true,
+                                        onUnlockedChanged = { unlocked ->
+                                            isIconWheelUnlocked = unlocked
+                                            if (unlocked) {
                                                 customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                coroutineScope.launch {
-                                                    iconListState.scrollBy(-dragAmount.x)
-                                                }
-                                            },
-                                            onDragEnd = { snapIconWheel() },
-                                            onDragCancel = { snapIconWheel() }
-                                        )
-                                    }
+                                            }
+                                        },
+                                        onTapIndex = { idx ->
+                                            centeredIconIndex = idx
+                                            coroutineScope.launch {
+                                                iconListState.animateScrollToItem(idx)
+                                            }
+                                            customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        },
+                                        onReleaseSnap = { snapIconWheel() }
+                                    )
                                     .testTag("app_icon_wheel_container"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -865,22 +864,25 @@ fun DisplayIdentitySubPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(TAB_WHEEL_HEIGHT)
-                                .pointerInput(tabOptions) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            isTabWheelUnlocked = true
+                                .wheelHoldAndDrag(
+                                    listState = tabListState,
+                                    isHorizontal = false,
+                                    onUnlockedChanged = { unlocked ->
+                                        isTabWheelUnlocked = unlocked
+                                        if (unlocked) {
                                             customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            coroutineScope.launch {
-                                                tabListState.scrollBy(-dragAmount.y)
-                                            }
-                                        },
-                                        onDragEnd = { snapAndCommitTabWheel() },
-                                        onDragCancel = { snapAndCommitTabWheel() }
-                                    )
-                                }
+                                        }
+                                    },
+                                    onTapIndex = { idx ->
+                                        centeredTabIndex = idx
+                                        coroutineScope.launch {
+                                            tabListState.animateScrollToItem(idx)
+                                        }
+                                        customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        tabOptions.getOrNull(idx)?.let { DisplayPreferences.setDefaultOpenTab(context, it) }
+                                    },
+                                    onReleaseSnap = { snapAndCommitTabWheel() }
+                                )
                                 .testTag("default_open_tab_wheel_container"),
                             contentAlignment = Alignment.Center
                         ) {

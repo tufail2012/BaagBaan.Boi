@@ -10,8 +10,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,7 +81,6 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -517,22 +514,25 @@ fun TypographySubPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(FONT_WHEEL_HEIGHT)
-                            .pointerInput(fontOptions) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        isFontWheelUnlocked = true
+                            .wheelHoldAndDrag(
+                                listState = fontListState,
+                                isHorizontal = false,
+                                onUnlockedChanged = { unlocked ->
+                                    isFontWheelUnlocked = unlocked
+                                    if (unlocked) {
                                         customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        coroutineScope.launch {
-                                            fontListState.scrollBy(-dragAmount.y)
-                                        }
-                                    },
-                                    onDragEnd = { snapAndCommitFontWheel() },
-                                    onDragCancel = { snapAndCommitFontWheel() }
-                                )
-                            }
+                                    }
+                                },
+                                onTapIndex = { idx ->
+                                    centeredFontIndex = idx
+                                    coroutineScope.launch {
+                                        fontListState.animateScrollToItem(idx)
+                                    }
+                                    customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    fontOptions.getOrNull(idx)?.let { DisplayPreferences.setFontFamily(context, it) }
+                                },
+                                onReleaseSnap = { snapAndCommitFontWheel() }
+                            )
                             .testTag("font_wheel_container"),
                         contentAlignment = Alignment.Center
                     ) {

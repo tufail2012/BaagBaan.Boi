@@ -186,7 +186,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -2036,6 +2041,113 @@ internal fun WheelRestingCapsule(
                 shape = shape
             )
     )
+}
+
+/**
+ * Shared gesture modifier for "Hold & drag to change" wheel pickers.
+ * Keeps parent vertical scrolling effortless, handles clean quick taps,
+ * and scrolls synchronously via [LazyListState.dispatchRawDelta] once unlocked.
+ */
+@Composable
+internal fun Modifier.wheelHoldAndDrag(
+    listState: LazyListState,
+    isHorizontal: Boolean = false,
+    holdUnlockMs: Long = 160L,
+    onUnlockedChanged: (Boolean) -> Unit,
+    onTapIndex: (Int) -> Unit,
+    onReleaseSnap: () -> Unit,
+): Modifier {
+    val currentOnUnlockedChanged by rememberUpdatedState(onUnlockedChanged)
+    val currentOnTapIndex by rememberUpdatedState(onTapIndex)
+    val currentOnReleaseSnap by rememberUpdatedState(onReleaseSnap)
+    val currentHoldUnlockMs by rememberUpdatedState(holdUnlockMs)
+
+    return this.pointerInput(listState, isHorizontal) {
+        val holdSlopPx = 12.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val pointerId = down.id
+            var unlocked = false
+            var abortedForPageScroll = false
+            var tapped = false
+
+            val timedOut = withTimeoutOrNull(currentHoldUnlockMs) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                    if (!change.pressed) {
+                        val dx = change.position.x - down.position.x
+                        val dy = change.position.y - down.position.y
+                        if (dx * dx + dy * dy <= holdSlopPx * holdSlopPx) {
+                            tapped = true
+                        }
+                        break
+                    }
+                    val dx = change.position.x - down.position.x
+                    val dy = change.position.y - down.position.y
+                    if (dx * dx + dy * dy > holdSlopPx * holdSlopPx) {
+                        if (isHorizontal && abs(dx) > abs(dy)) {
+                            unlocked = true
+                            val stepDelta = change.positionChange().x
+                            change.consume()
+                            if (stepDelta != 0f) {
+                                listState.dispatchRawDelta(-stepDelta)
+                            }
+                        } else {
+                            abortedForPageScroll = true
+                        }
+                        break
+                    }
+                }
+                false
+            } == null
+
+            if (abortedForPageScroll) return@awaitEachGesture
+
+            if (tapped) {
+                val layout = listState.layoutInfo
+                val visible = layout.visibleItemsInfo
+                if (visible.isNotEmpty()) {
+                    val tapAxis = (if (isHorizontal) down.position.x else down.position.y) - layout.viewportStartOffset
+                    val matched = visible.firstOrNull { item ->
+                        tapAxis in item.offset.toFloat()..(item.offset + item.size).toFloat()
+                    } ?: visible.minByOrNull { item ->
+                        abs((item.offset + item.size / 2f) - tapAxis)
+                    }
+                    if (matched != null) {
+                        currentOnTapIndex(matched.index)
+                    }
+                }
+                return@awaitEachGesture
+            }
+
+            if (!unlocked) {
+                val stillPressed = timedOut && currentEvent.changes.any { it.id == pointerId && it.pressed }
+                if (!stillPressed) return@awaitEachGesture
+                unlocked = true
+            }
+
+            try {
+                currentOnUnlockedChanged(true)
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                    if (!change.pressed) {
+                        change.consume()
+                        break
+                    }
+                    val delta = if (isHorizontal) change.positionChange().x else change.positionChange().y
+                    change.consume()
+                    if (delta != 0f) {
+                        listState.dispatchRawDelta(-delta)
+                    }
+                }
+            } finally {
+                currentOnUnlockedChanged(false)
+                currentOnReleaseSnap()
+            }
+        }
+    }
 }
 
 /**

@@ -12,8 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +72,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -681,22 +678,30 @@ fun ColorPalettesSubPage(
                         .fillMaxWidth()
                         .weight(1f)
                         .heightIn(min = 216.dp, max = 320.dp)
-                        .pointerInput(wheelOptions) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    isPaletteWheelUnlocked = true
+                        .wheelHoldAndDrag(
+                            listState = listState,
+                            isHorizontal = false,
+                            onUnlockedChanged = { unlocked ->
+                                isPaletteWheelUnlocked = unlocked
+                                if (unlocked) {
                                     customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    coroutineScope.launch {
-                                        listState.scrollBy(-dragAmount.y)
+                                }
+                            },
+                            onTapIndex = { idx ->
+                                centeredIndex = idx
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(idx)
+                                }
+                                customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                wheelOptions.getOrNull(idx)?.let { selected ->
+                                    if (selected.id != currentSelectedId) {
+                                        turnOffActiveLook()
+                                        currentOnSelect(selected.id)
                                     }
-                                },
-                                onDragEnd = { snapAndApplyPaletteWheel() },
-                                onDragCancel = { snapAndApplyPaletteWheel() }
-                            )
-                        }
+                                }
+                            },
+                            onReleaseSnap = { snapAndApplyPaletteWheel() }
+                        )
                         .testTag("palette_wheel_container"),
                     contentAlignment = Alignment.Center
                 ) {
