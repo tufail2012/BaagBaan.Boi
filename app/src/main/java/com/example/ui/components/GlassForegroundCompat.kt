@@ -192,22 +192,31 @@ fun GlassForeground(
         if (dimAlpha > 0f) compositeOver(Color.Black.copy(alpha = dimAlpha), it) else it
     } ?: fallbackBg
 
-    val effectiveGlassTint = config.surfaceTintColor.copy(
+    val hasValidTint = config.surfaceTintColor != Color.Unspecified && config.surfaceTintColor.alpha > 0.001f
+    val baseTintForBackdrop = if (hasValidTint) {
+        config.surfaceTintColor
+    } else if (isDarkSurface) {
+        Color(0xFF14171E)
+    } else {
+        Color.White
+    }
+    val effectiveGlassTint = baseTintForBackdrop.copy(
         alpha = (config.surfaceOpacity * if (config.glassClarity < 0f) 1.25f else 0.72f).coerceIn(0.05f, 0.78f)
     )
     val effectiveBackdrop = remember(rawBackdrop, effectiveGlassTint) {
         compositeOver(effectiveGlassTint, rawBackdrop)
     }
 
-    val minContrast = remember(icon) {
-        if (icon) 3.8f else 5.1f
-    }
+    val minContrast = 4.5f
+    val hasWallpaper = sampledWallpaperColor != null
 
-    val readable: (Color) -> Color = remember(effectiveBackdrop, minContrast) {
+    val readable: (Color) -> Color = remember(effectiveBackdrop, minContrast, hasWallpaper, isDarkSurface) {
         { baseTint ->
             val actualBase = if (baseTint.alpha < 1f) compositeOver(baseTint, effectiveBackdrop) else baseTint
             if (contrastRatio(actualBase, effectiveBackdrop) >= minContrast) {
                 baseTint
+            } else if (!hasWallpaper) {
+                if (isDarkSurface) Color(0xFFF8FAFC) else Color(0xFF0F172A)
             } else {
                 val darkInk = Color(0xFF0F172A)
                 val lightInk = Color.White

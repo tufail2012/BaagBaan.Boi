@@ -645,18 +645,35 @@ fun AgriHeader(
                     }
                     val splitTitleColor = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
                     val splitTitleShadow = legibilityTextShadow(fontVisibility, isDark || isAmoled)
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = splitTitleWeight,
-                            fontSize = 19.sp,
-                            letterSpacing = (-0.5).sp,
-                            shadow = splitTitleShadow
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = splitTitleColor
-                    )
+                    if (headerAdaptiveGlassForeground) {
+                        GlassForeground(icon = false) { readable ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = splitTitleWeight,
+                                    fontSize = 19.sp,
+                                    letterSpacing = (-0.5).sp,
+                                    shadow = splitTitleShadow
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = readable(splitTitleColor)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = splitTitleWeight,
+                                fontSize = 19.sp,
+                                letterSpacing = (-0.5).sp,
+                                shadow = splitTitleShadow
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = splitTitleColor
+                        )
+                    }
                 }
 
                 // RIGHT SIDE: Compact Floating Glass Action Island
@@ -984,18 +1001,35 @@ fun AgriHeader(
                             FontVisibilityLevel.NORMAL -> glassContentColor()
                         }
                         val headerTitleShadow = legibilityTextShadow(fontVisibility, isDark || isAmoled)
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = headerTitleWeight,
-                                fontSize = 18.sp,
-                                shadow = headerTitleShadow
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = headerTitleColor,
-                            modifier = Modifier
-                        )
+                        if (headerAdaptiveGlassForeground) {
+                            GlassForeground(icon = false) { readable ->
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = headerTitleWeight,
+                                        fontSize = 18.sp,
+                                        shadow = headerTitleShadow
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = readable(headerTitleColor),
+                                    modifier = Modifier
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = headerTitleWeight,
+                                    fontSize = 18.sp,
+                                    shadow = headerTitleShadow
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = headerTitleColor,
+                                modifier = Modifier
+                            )
+                        }
                     }
 
                     if (!isAttendanceScreen) {

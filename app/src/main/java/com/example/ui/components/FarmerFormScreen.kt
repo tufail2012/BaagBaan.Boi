@@ -4556,6 +4556,17 @@ fun AppDatePickerDialog(
     MorphDialog(onDismissRequest = onDismissRequest) {
         val isAmoled = isAppInAmoledMode()
         val isGlassMode = isMorphDialogGlassActive()
+        val isDarkDialog = dialogIsDark || isAmoled
+        val primaryInk = if (isGlassMode) {
+            if (isDarkDialog) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+        val mutedInk = if (isGlassMode) {
+            primaryInk.copy(alpha = 0.62f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
 
         val dialogFieldSpec = FieldGlassSpec(null, dialogIsDark)
         CompositionLocalProvider(LocalFieldGlassSpec provides dialogFieldSpec) {
@@ -4572,7 +4583,7 @@ fun AppDatePickerDialog(
                     // Header Banner with Selected Date & Pencil Icon
                     Surface(
                         color = if (isGlassMode) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (dialogIsDark || isAmoled) 0.36f else 0.52f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkDialog) 0.22f else 0.14f)
                         } else {
                             MaterialTheme.colorScheme.primary
                         },
@@ -4587,7 +4598,11 @@ fun AppDatePickerDialog(
                             text = "SELECT DATE",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = if (isGlassMode) {
+                                if (isDarkDialog) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.8f)
+                            }
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
@@ -4611,7 +4626,11 @@ fun AppDatePickerDialog(
                                 text = displayHeader,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = if (isGlassMode) {
+                                    if (isDarkDialog) Color.White else Color(0xFF0F172A)
+                                } else {
+                                    Color.White
+                                },
                                 modifier = Modifier.weight(1f)
                             )
 
@@ -4645,7 +4664,11 @@ fun AppDatePickerDialog(
                                 ThemedIcon(
                                     imageVector = if (isManualMode) Icons.Default.DateRange else Icons.Default.Edit,
                                     contentDescription = if (isManualMode) "Switch to Calendar View" else "Edit Date Manually",
-                                    tint = Color.White,
+                                    tint = if (isGlassMode) {
+                                        if (isDarkDialog) Color.White else Color(0xFF0F172A)
+                                    } else {
+                                        Color.White
+                                    },
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -4669,12 +4692,12 @@ fun AppDatePickerDialog(
                                 text = "Manual Date Entry (DD/MM/YYYY)",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = primaryInk
                             )
                             Text(
                                 text = "Slashes (/) are automatically added as you type.",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = mutedInk
                             )
                             val dialogEditIcon = Icons.Default.Edit
                             val dialogEditFieldAccent = iconTileColor(dialogEditIcon, MaterialTheme.colorScheme.primary, dialogIsDark)
@@ -4728,14 +4751,18 @@ fun AppDatePickerDialog(
                                     viewMonthCalendar = newCal
                                 }
                             ) {
-                                ThemedIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Month")
+                                ThemedIcon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Previous Month",
+                                    tint = primaryInk
+                                )
                             }
 
                             Text(
                                 text = monthYearFormat.format(viewMonthCalendar.time),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = primaryInk
                             )
 
                             IconButton(
@@ -4746,7 +4773,11 @@ fun AppDatePickerDialog(
                                     viewMonthCalendar = newCal
                                 }
                             ) {
-                                ThemedIcon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Month")
+                                ThemedIcon(
+                                    Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Next Month",
+                                    tint = primaryInk
+                                )
                             }
                         }
 
@@ -4761,7 +4792,7 @@ fun AppDatePickerDialog(
                                     text = day,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.Gray
+                                    color = if (isGlassMode) mutedInk else Color.Gray
                                 )
                             }
                         }
@@ -4813,7 +4844,7 @@ fun AppDatePickerDialog(
                                                     text = "$thisDay",
                                                     fontSize = 13.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                                    color = if (isSelected) Color.White else primaryInk
                                                 )
                                             }
                                             dayCounter++
@@ -4839,7 +4870,7 @@ fun AppDatePickerDialog(
                             },
                             modifier = Modifier.testTag("date_dialog_cancel_button")
                         ) {
-                            Text("Cancel", color = Color.Gray)
+                            Text("Cancel", color = if (isGlassMode) mutedInk else Color.Gray)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(

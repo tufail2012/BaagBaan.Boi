@@ -48,16 +48,20 @@ internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
 fun glassContentColor(): Color {
     if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) return MaterialTheme.colorScheme.onSurface
     val config = LocalLiquidGlassConfig.current
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val themeInk = if (isDarkOrAmoled) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     return if (config.adaptiveContrast) {
-        if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF1A1A1A) else Color.White
-    } else {
+        themeInk
+    } else if (config.glassTextColor != Color.Unspecified && config.glassTextColor.alpha > 0.1f) {
         config.glassTextColor
+    } else {
+        themeInk
     }
 }
 
 @Composable
 fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.White else Color.Black
+    if (isAppInDarkMode() || isAppInAmoledMode()) Color.Black else Color.White
 
 /**
  * Liquid glass surface reading all parameters from [LocalLiquidGlassConfig].

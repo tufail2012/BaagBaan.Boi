@@ -236,11 +236,12 @@ fun MorphDialog(
 
     if (inWindowHost != null && !isAlreadyInSeparateWindow) {
         val entryId = remember { UUID.randomUUID().toString() }
+        val callerHazeState = LocalAppGlassHazeState.current
         val scrimAlphaForGlass = if (blurBehindEnabled) 0.34f else scrimAlpha
         val currentScrimAlpha by rememberUpdatedState(scrimAlphaForGlass)
         val currentSkipAnim by rememberUpdatedState(skipDialogAnim)
 
-        DisposableEffect(inWindowHost, entryId) {
+        DisposableEffect(inWindowHost, entryId, callerHazeState) {
             inWindowHost.upsert(entryId) {
                 CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
                     BackHandler(enabled = currentProperties.dismissOnBackPress && !closeRequested) {
@@ -281,7 +282,11 @@ fun MorphDialog(
                                         onClick = {},
                                     ),
                             ) {
-                                currentContent()
+                                CompositionLocalProvider(
+                                    LocalAppGlassHazeState provides (callerHazeState ?: LocalAppGlassHazeState.current)
+                                ) {
+                                    currentContent()
+                                }
                             }
                         }
                     }
@@ -404,10 +409,9 @@ fun Modifier.morphDialogGlassSurface(
         useRealBackdropGlass -> this
             .navLiquidGlass(
                 shape = cornerShape,
-                isMenu = false,
+                isMenu = true,
                 area = LiquidGlassArea.MENUS_AND_DIALOGS
             )
-            .clip(cornerShape)
 
         glassEnabled -> {
             val supportsWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

@@ -98,10 +98,13 @@ internal fun GlassSelectionPill(
     modifier: Modifier,
 ) {
     val config = LocalLiquidGlassConfig.current
-    val tintColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val effectivePillAlpha = config.selectionPillOpacity.coerceIn(0f, 1f).let { raw ->
+        if (raw > 0.01f) raw.coerceAtLeast(if (isDarkOrAmoled) 0.14f else 0.11f) else raw
+    }
+    val tintColor = config.selectionPillColor.copy(alpha = effectivePillAlpha)
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
-    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
     val isLiftedLens = liftAmount > 0.05f
@@ -122,25 +125,27 @@ internal fun GlassSelectionPill(
                 )
             }
             backgroundColor(Color.Transparent)
-            tint(Color.Transparent)
-            whitePoint(if (isDarkOrAmoled) -0.02f else 0f)
+            tint(if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.22f))
+            whitePoint(if (isDarkOrAmoled) 0.08f else 0.14f)
             contrast(0.08f)
-            chromaMultiplier(1.0f)
+            chromaMultiplier(1.06f)
             chromaticAberrationStrength(0.03f)
-            specularIntensity(if (isDarkOrAmoled) 0.42f else 0.36f)
+            specularIntensity(if (isDarkOrAmoled) 0.52f else 0.48f)
             rimHighlight(
-                intensity = if (isDarkOrAmoled) 0.50f else 0.45f,
+                intensity = if (isDarkOrAmoled) 0.62f else 0.55f,
                 width = 1.0.dp,
                 sides = 0.35f
             )
             edgeOutline(
                 color = if (isDarkOrAmoled) {
-                    Color.White.copy(alpha = 0.30f)
+                    Color.White.copy(alpha = 0.36f)
                 } else {
-                    Color.White.copy(alpha = 0.34f)
+                    Color(0xFF0F172A).copy(alpha = 0.18f)
                 },
-                width = 0.75.dp
+                width = 0.75.dp,
+                topAndBottomStrength = if (isDarkOrAmoled) 0.85f else 0.40f
             )
+            edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f))
         }
     }
 

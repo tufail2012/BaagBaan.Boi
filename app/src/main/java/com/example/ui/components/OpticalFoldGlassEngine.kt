@@ -47,9 +47,9 @@ internal fun isLightDarkGlassEdgeActive(isDark: Boolean, isAmoled: Boolean): Boo
 
 internal fun lightDarkGlassEdgeBrush(): Brush = Brush.verticalGradient(
     colors = listOf(
-        Color.Black.copy(alpha = 0.14f),
-        Color.Black.copy(alpha = 0.07f),
-        Color.Black.copy(alpha = 0.18f)
+        Color(0xFF0F172A).copy(alpha = 0.09f),
+        Color(0xFF0F172A).copy(alpha = 0.05f),
+        Color(0xFF0F172A).copy(alpha = 0.12f)
     )
 )
 
@@ -325,20 +325,29 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     }
                 }
             }
-            val resolvedEdgeOutlineColor = if (isFloatingChrome) {
-                when {
-                    isDarkOrAmoled -> Color.White.copy(alpha = 0.32f)
-                    lightDarkEdgesActive -> Color.Black.copy(alpha = 0.34f)
-                    else -> themePrimary.copy(alpha = 0.26f)
+            val resolvedEdgeOutlineColor = when {
+                lightDarkEdgesActive -> when {
+                    isFloatingChrome -> Color(0xFF0F172A).copy(alpha = 0.24f)
+                    isMenu -> Color(0xFF0F172A).copy(alpha = 0.20f)
+                    else -> Color(0xFF0F172A).copy(alpha = 0.16f)
                 }
-            } else {
-                when {
-                    isDarkOrAmoled -> androidx.compose.ui.graphics.lerp(Color.White, themePrimary, 0.30f).copy(alpha = 0.34f)
-                    lightDarkEdgesActive -> Color.Black.copy(alpha = 0.26f)
-                    else -> themePrimary.copy(alpha = 0.28f)
+                isFloatingChrome -> if (isDarkOrAmoled) Color.White.copy(alpha = 0.32f) else themePrimary.copy(alpha = 0.26f)
+                else -> if (isDarkOrAmoled) {
+                    androidx.compose.ui.graphics.lerp(Color.White, themePrimary, 0.30f).copy(alpha = 0.34f)
+                } else {
+                    themePrimary.copy(alpha = 0.28f)
                 }
             }
-            val resolvedEdgeOutlineWidth = if (isFloatingChrome) 0.75.dp else 0.8.dp
+            val resolvedEdgeOutlineWidth = if (lightDarkEdgesActive || isFloatingChrome) 0.75.dp else 0.8.dp
+            val resolvedEdgeOutlineTopBottomStrength = if (lightDarkEdgesActive) {
+                when {
+                    isFloatingChrome -> 0.35f
+                    isMenu -> 0.45f
+                    else -> 0.50f
+                }
+            } else {
+                1f
+            }
             val resolvedFallbackColor = if (isDarkOrAmoled) Color(0xE6161922) else Color(0xEBF5F7FA)
 
             baseStyle.then {
@@ -444,7 +453,11 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         sides = 0.25f
                     )
                 }
-                edgeOutline(color = resolvedEdgeOutlineColor, width = resolvedEdgeOutlineWidth)
+                edgeOutline(
+                    color = resolvedEdgeOutlineColor,
+                    width = resolvedEdgeOutlineWidth,
+                    topAndBottomStrength = resolvedEdgeOutlineTopBottomStrength
+                )
                 if (isMenu) {
                     edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.30f else 0.14f))
                 }
@@ -462,11 +475,6 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 }
             }
         }
-        val edgeBorder = if (lightDarkEdgesActive) {
-            Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
-        } else {
-            Modifier
-        }
         return this
             .hazeGlass(
                 input = HazeInput.Sources(activeHazeState),
@@ -477,7 +485,6 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     GlassReducedMotionPolicy.Full
                 }
             )
-            .then(edgeBorder)
     }
 
     val preset = resolveOpticalFoldPreset(
