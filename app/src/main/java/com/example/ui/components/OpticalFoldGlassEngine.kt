@@ -291,7 +291,12 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     if (hasExplicitCustomTint) {
                         customTintColor.copy(alpha = (effectiveTintAlpha * 0.45f).coerceIn(0.08f, 0.28f))
                     } else {
-                        uiColoredBase.copy(alpha = effectiveTintAlpha.coerceIn(0.06f, 0.24f))
+                        val navTintAlpha = if (isDarkOrAmoled) {
+                            effectiveTintAlpha.coerceIn(0.06f, 0.24f)
+                        } else {
+                            (effectiveTintAlpha * 0.4f).coerceIn(0.02f, 0.07f)
+                        }
+                        uiColoredBase.copy(alpha = navTintAlpha)
                     }
                 }
             }
@@ -344,10 +349,14 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     }
                 }
                 backgroundColor(Color.Transparent)
+                if (isFloatingChrome) {
+                    whitePoint(if (isDarkOrAmoled) 0f else -0.05f)
+                    contrast(0.12f)
+                }
                 chromaticAberrationStrength(if (isFloatingChrome) 0.04f else 0f)
                 specularIntensity(
                     if (isFloatingChrome) {
-                        if (isDarkOrAmoled) 0.65f else 0.58f
+                        if (isDarkOrAmoled) 0.55f else 0.42f
                     } else {
                         if (isDarkOrAmoled) 0.62f else 0.56f
                     }
@@ -365,7 +374,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         sides = 0.25f
                     )
                     else -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.90f else 0.85f,
+                        intensity = if (isDarkOrAmoled) 0.75f else 0.55f,
                         width = 1.2.dp,
                         sides = 0.25f
                     )
