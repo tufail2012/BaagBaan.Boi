@@ -209,7 +209,7 @@ fun LiquidGlassBottomSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.36f * scrimProgress))
+                            .background(Color.Black.copy(alpha = 0.18f * scrimProgress))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

@@ -571,16 +571,36 @@ fun MyApplicationTheme(
         FontVisibilityLevel.NORMAL -> expressiveColorScheme
     }
 
+    val glassReadableColorScheme = if (
+        com.example.ui.theme.isRealGlassActive() &&
+        !isDark &&
+        !isAmoled &&
+        visibilityLevel != FontVisibilityLevel.HIGH_CONTRAST
+    ) {
+        val baseVariant = if (visibilityLevel == FontVisibilityLevel.CRISP) {
+            lerp(Color(0xFF283345), Color.Black, 0.50f)
+        } else {
+            Color(0xFF283345)
+        }
+        boostedColorScheme.copy(
+            onBackground = Color(0xFF0B1220),
+            onSurface = Color(0xFF0B1220),
+            onSurfaceVariant = baseVariant
+        )
+    } else {
+        boostedColorScheme
+    }
+
     val customTextArgb = DisplayPreferences.customTextColorArgb
     val finalColorScheme = if (customTextArgb != 0) {
         val customPrimaryText = Color(customTextArgb)
-        boostedColorScheme.copy(
+        glassReadableColorScheme.copy(
             onBackground = customPrimaryText,
             onSurface = customPrimaryText,
             onSurfaceVariant = customPrimaryText.copy(alpha = 0.72f)
         )
     } else {
-        boostedColorScheme
+        glassReadableColorScheme
     }
 
     val expressiveExtendedColors = remember(

@@ -281,24 +281,37 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 Color.White
             }
             val sheetSurfaceTint = if (isDarkOrAmoled) {
-                sheetBaseTint.copy(alpha = if (isAmoled) 0.78f else 0.74f)
+                sheetBaseTint.copy(alpha = if (isAmoled) 0.46f else 0.38f)
             } else {
-                androidx.compose.ui.graphics.lerp(Color.White, uiColoredBase, 0.16f).copy(alpha = 0.78f)
+                androidx.compose.ui.graphics.lerp(Color.White, uiColoredBase, 0.14f).copy(alpha = 0.34f)
             }
-            val sheetBlurStyle = remember(sheetBaseTint, sheetSurfaceTint) {
+            val sheetBlurStyle = remember(sheetSurfaceTint) {
                 HazeBlurStyle {
-                    backgroundColor(sheetBaseTint)
-                    blurRadius(20.dp)
+                    backgroundColor(Color.Transparent)
+                    blurRadius(12.dp)
                     colorEffects(listOf(HazeColorEffect.tint(sheetSurfaceTint)))
                     noiseFactor(0.03f)
                 }
             }
+            val sheetSheenBrush = remember(isDarkOrAmoled) {
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.48f),
+                    0.32f to Color.Transparent,
+                    1f to Color.White.copy(alpha = if (isDarkOrAmoled) 0.05f else 0.14f)
+                )
+            }
             val sheetEdgeBorder = if (lightDarkEdgesActive) {
-                Modifier.border(width = 0.85.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
+                Modifier.border(width = 1.25.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
             } else {
                 Modifier.border(
-                    width = 0.85.dp,
-                    color = Color.White.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.65f),
+                    width = 1.25.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.85f),
+                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.10f else 0.30f),
+                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.06f else 0.22f)
+                        )
+                    ),
                     shape = shape
                 )
             }
@@ -308,6 +321,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     input = HazeInput.Sources(activeHazeState),
                     style = sheetBlurStyle
                 )
+                .background(sheetSheenBrush, shape)
                 .then(sheetEdgeBorder)
         }
 
@@ -329,24 +343,24 @@ internal fun Modifier.opticalFoldLiquidGlass(
             themePrimary,
             uiColoredBase
         ) {
-            val baseStyle = if (isMenu) HazeGlassStyle.regular else HazeGlassStyle.clear
+            val baseStyle = HazeGlassStyle.clear
             val isFloatingChrome = !isMenu && !isCardOrForm
             val resolvedTint = when {
                 isMenu -> {
                     if (hasExplicitCustomTint) {
-                        customTintColor.copy(alpha = (effectiveTintAlpha * 0.65f).coerceIn(0.08f, 0.24f))
+                        customTintColor.copy(alpha = (effectiveTintAlpha * 0.45f).coerceIn(0.06f, 0.18f))
                     } else if (isDarkOrAmoled) {
                         androidx.compose.ui.graphics.lerp(
                             if (isAmoled) Color(0xFF06070A) else Color(0xFF0D1017),
                             themePrimary,
                             0.08f
-                        ).copy(alpha = if (isAmoled) 0.30f else 0.24f)
+                        ).copy(alpha = if (isAmoled) 0.22f else 0.16f)
                     } else {
                         androidx.compose.ui.graphics.lerp(
                             Color.White,
                             themePrimaryTint,
-                            0.08f
-                        ).copy(alpha = 0.16f)
+                            0.06f
+                        ).copy(alpha = 0.10f)
                     }
                 }
                 isCardOrForm -> {
@@ -363,7 +377,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                             Color.White,
                             themePrimaryTint,
                             0.08f
-                        ).copy(alpha = effectiveTintAlpha.coerceIn(0.10f, 0.22f))
+                        ).copy(alpha = effectiveTintAlpha.coerceIn(0.24f, 0.38f))
                     }
                 }
                 else -> {
@@ -414,24 +428,24 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     when {
                         isMenu -> copy(
                             depth = OpticalSizeValue.Responsive(
-                                OpticalSizePoint(64.dp, 0.80f),
+                                OpticalSizePoint(64.dp, 0.85f),
                                 OpticalSizePoint(176.dp, 1f),
                                 OpticalSizePoint(220.dp, 1f),
                             ),
                             blurRadius = OpticalSizeValue.Responsive(
-                                OpticalSizePoint(64.dp, 8.dp),
-                                OpticalSizePoint(176.dp, 10.dp),
-                                OpticalSizePoint(220.dp, 11.dp),
+                                OpticalSizePoint(64.dp, 2.2.dp),
+                                OpticalSizePoint(176.dp, 3.0.dp),
+                                OpticalSizePoint(220.dp, 3.5.dp),
                             ),
-                            refractionStrength = 0.92f,
-                            refractionDisplacement = 60.dp,
-                            refractionProfile = RefractionProfile.Edge(28.dp),
-                            refractionHeightFraction = 0.32f,
+                            refractionStrength = 1.0f,
+                            refractionDisplacement = 68.dp,
+                            refractionProfile = RefractionProfile.Edge(30.dp),
+                            refractionHeightFraction = 0.36f,
                             refractionFoldStrength = 0f,
-                            refractionDetailIntensity = 0.72f,
+                            refractionDetailIntensity = 0.85f,
                         )
                         isCardOrForm -> copy(
-                            blurRadius = OpticalSizeValue.Fixed(1.5.dp),
+                            blurRadius = OpticalSizeValue.Fixed(if (isDarkOrAmoled) 2.5.dp else 6.dp),
                             refractionStrength = 0.72f,
                             refractionFoldStrength = 0f
                         )
@@ -446,10 +460,10 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 backgroundColor(Color.Transparent)
                 when {
                     isMenu -> {
-                        whitePoint(if (isDarkOrAmoled) -0.18f else 0.20f)
-                        contrast(if (isDarkOrAmoled) -0.20f else 0.02f)
-                        chromaMultiplier(if (isDarkOrAmoled) 1.24f else 1.26f)
-                        ambientResponse(if (isDarkOrAmoled) 0.12f else 0.18f)
+                        whitePoint(if (isDarkOrAmoled) -0.14f else 0.08f)
+                        contrast(if (isDarkOrAmoled) -0.18f else 0.04f)
+                        chromaMultiplier(if (isDarkOrAmoled) 1.28f else 1.22f)
+                        ambientResponse(if (isDarkOrAmoled) 0.14f else 0.16f)
                     }
                     isCardOrForm -> {
                         whitePoint(if (isDarkOrAmoled) -0.18f else 0.12f)
@@ -467,23 +481,23 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 chromaticAberrationStrength(
                     when {
                         isFloatingChrome -> 0.06f
-                        isMenu -> 0.08f
+                        isMenu -> 0.10f
                         else -> 0f
                     }
                 )
                 specularIntensity(
                     when {
                         isFloatingChrome -> if (isDarkOrAmoled) 0.36f else 0.52f
-                        isMenu -> if (isDarkOrAmoled) 0.52f else 0.62f
+                        isMenu -> if (isDarkOrAmoled) 0.58f else 0.68f
                         else -> if (isDarkOrAmoled) 0.28f else 0.42f
                     }
                 )
                 tint(resolvedTint)
                 when {
                     isMenu -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.52f else 0.85f,
-                        width = 1.25.dp,
-                        sides = 0.55f
+                        intensity = if (isDarkOrAmoled) 0.62f else 0.90f,
+                        width = 1.35.dp,
+                        sides = 0.60f
                     )
                     isCardOrForm -> rimHighlight(
                         intensity = if (isDarkOrAmoled) 0.22f else 0.58f,

@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -374,7 +375,7 @@ fun AgriBottomNav(
                     dotColor = resolvedAccent,
                     glassSpec = glassSpec,
                     onRowSize = { rowSize = it },
-                    dragModifier = Modifier.pointerInput(n, tabStepPx, rowSize.width, currentSelectedIndex, isRtl) {
+                    dragModifier = Modifier.pointerInput(n, tabStepPx, rowSize.width, isRtl) {
                         if (tabStepPx <= 0f || rowSize.width <= 0) return@pointerInput
                         fun fingerToPosition(xPx: Float): Float {
                             val logicalX = if (isRtl) rowSize.width - xPx else xPx
@@ -387,22 +388,101 @@ fun AgriBottomNav(
                         }
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val touchedTab = fingerToPosition(down.position.x).coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                            val pointerId = down.id
+                            val touchSlop = viewConfiguration.touchSlop
+                            val downPos = fingerToPosition(down.position.x)
+                            val touchedTab = downPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
                             val pressedSelectedTab = touchedTab == currentSelectedIndex
                             if (pressedSelectedTab) {
                                 motion.beginPress()
                             }
-                            val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
-                                change.consume()
-                            }
-                            if (slop != null) {
-                                panelDragHeld = true
-                                panelOffsetRaw = 0f
-                                motion.startDrag()
-                                var latestPos = fingerToPosition(slop.position.x)
-                                motion.dragTo(latestPos)
-                                val completed = horizontalDrag(slop.id) { change ->
-                                    val deltaX = change.positionChange().x
+
+                            var dragStarted = false
+                            var latestPos = downPos
+                            var lastX = down.position.x
+                            var lastEventMs = down.uptimeMillis
+
+                            while (true) {
+                                val event = if (!dragStarted) {
+                                    val elapsedMs = (lastEventMs - down.uptimeMillis).coerceAtLeast(0L)
+                                    val remainingHoldMs = (130L - elapsedMs).coerceAtLeast(1L)
+                                    withTimeoutOrNull(remainingHoldMs) { awaitPointerEvent() }
+                                } else {
+                                    awaitPointerEvent()
+                                }
+
+                                if (event == null) {
+                                    dragStarted = true
+                                    panelDragHeld = true
+                                    panelOffsetRaw = 0f
+                                    motion.startDrag()
+                                    motion.dragTo(latestPos)
+                                    lastHapticTab = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    continue
+                                }
+
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                if (change == null) {
+                                    panelDragHeld = false
+                                    if (dragStarted) {
+                                        motion.release(currentSelectedIndex)
+                                    } else if (pressedSelectedTab) {
+                                        motion.endPress()
+                                    }
+                                    break
+                                }
+
+                                if (!change.pressed) {
+                                    panelDragHeld = false
+                                    if (dragStarted) {
+                                        val newIndex = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                        motion.release(newIndex)
+                                        if (newIndex != currentSelectedIndex) {
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                            onCategorySelected(navItems[newIndex].serviceCategory)
+                                        }
+                                    } else {
+                                        if (pressedSelectedTab) {
+                                            motion.endPress()
+                                        }
+                                        motion.animateTo(touchedTab)
+                                        if (touchedTab != currentSelectedIndex) {
+                                            lastHapticTab = touchedTab
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        }
+                                        onCategorySelected(navItems[touchedTab].serviceCategory)
+                                    }
+                                    break
+                                }
+
+                                if (change.isConsumed) {
+                                    panelDragHeld = false
+                                    if (dragStarted) {
+                                        motion.release(currentSelectedIndex)
+                                    } else if (pressedSelectedTab) {
+                                        motion.endPress()
+                                    }
+                                    break
+                                }
+
+                                lastEventMs = change.uptimeMillis
+                                if (!dragStarted) {
+                                    val dx = change.position.x - down.position.x
+                                    latestPos = fingerToPosition(change.position.x)
+                                    if (abs(dx) > touchSlop * 0.55f) {
+                                        dragStarted = true
+                                        panelDragHeld = true
+                                        panelOffsetRaw = 0f
+                                        lastX = change.position.x
+                                        change.consume()
+                                        motion.startDrag()
+                                        motion.dragTo(latestPos)
+                                        lastHapticTab = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                    }
+                                } else {
+                                    val deltaX = change.position.x - lastX
+                                    lastX = change.position.x
                                     change.consume()
                                     panelOffsetRaw += deltaX
                                     latestPos = fingerToPosition(change.position.x)
@@ -414,18 +494,6 @@ fun AgriBottomNav(
                                         lastHapticTab = approximateTab
                                     }
                                 }
-                                panelDragHeld = false
-                                if (completed) {
-                                    val newIndex = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
-                                    motion.release(newIndex)
-                                    if (newIndex != currentSelectedIndex) {
-                                        onCategorySelected(navItems[newIndex].serviceCategory)
-                                    }
-                                } else {
-                                    motion.release(currentSelectedIndex)
-                                }
-                            } else if (pressedSelectedTab) {
-                                motion.endPress()
                             }
                         }
                     },
@@ -569,19 +637,22 @@ private fun NavTabRow(
                     .semantics(mergeDescendants = true) {
                         role = Role.Tab
                         selected = isSelected
+                        onClick {
+                            onTabClick(index, item)
+                            true
+                        }
                     }
                     .testTag(item.testTag)
                     .clip(tabShape)
-                    .clickable(
-                        onClick = { onTabClick(index, item) },
-                        indication = LocalIndication.current,
-                        interactionSource = remember { MutableInteractionSource() }
-                    )
                     .padding(vertical = TAB_VERTICAL_PADDING)
             ) {
                 Box(
                     modifier = Modifier.graphicsLayer {
-                        val baseScale = if (isSelected) iconScale * popScale.value else 1f
+                        val baseScale = when {
+                            magnifyLift > 0.01f -> 1f
+                            isSelected -> iconScale * popScale.value
+                            else -> 1f
+                        }
                         scaleX = baseScale
                         scaleY = baseScale
                     }

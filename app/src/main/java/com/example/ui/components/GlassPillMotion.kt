@@ -190,7 +190,7 @@ class GlassPillMotion(
         }
         travelActive = true
         travelPos = from
-        travelVel = releaseVel.coerceIn(-12.0, 12.0)
+        travelVel = releaseVel.coerceIn(-5.5, 5.5)
         travelFrom = from
         travelTarget = next.toDouble()
         travelSign = signOfTravel(travelTarget - travelFrom)
@@ -339,17 +339,17 @@ class GlassPillMotion(
     }
 
     private companion object {
-        // Travel spring: dampingRatio = 0.74, stiffness = 520
-        const val TRAVEL_STIFFNESS = 520.0
-        val TRAVEL_DAMPING = 2.0 * 0.74 * sqrt(TRAVEL_STIFFNESS)
+        // Travel spring: silky critically-damped glide, dampingRatio = 0.82, stiffness = 480
+        const val TRAVEL_STIFFNESS = 480.0
+        val TRAVEL_DAMPING = 2.0 * 0.82 * sqrt(TRAVEL_STIFFNESS)
 
-        // Crisp lift-up spring for immediate finger response: dampingRatio = 0.88, stiffness = 1200
-        const val LIFT_UP_STIFFNESS = 1200.0
+        // Crisp lift-up spring for immediate finger response: dampingRatio = 0.88, stiffness = 900
+        const val LIFT_UP_STIFFNESS = 900.0
         val LIFT_UP_DAMPING = 2.0 * 0.88 * sqrt(LIFT_UP_STIFFNESS)
 
-        // Smooth release settle spring: dampingRatio = 0.52, stiffness = 338.56
-        const val LIFT_SETTLE_STIFFNESS = 338.56
-        val LIFT_SETTLE_DAMPING = 2.0 * 0.52 * sqrt(LIFT_SETTLE_STIFFNESS)
+        // Silky release settle spring (eliminates bounce): dampingRatio = 0.80, stiffness = 420
+        const val LIFT_SETTLE_STIFFNESS = 420.0
+        val LIFT_SETTLE_DAMPING = 2.0 * 0.80 * sqrt(LIFT_SETTLE_STIFFNESS)
 
         // Damped spring rebound for velocity squash/stretch returning to (1f, 1f)
         const val SQUASH_STIFFNESS = 560.0
@@ -358,8 +358,8 @@ class GlassPillMotion(
         const val HANDOVER_START = 0.86
         const val HANDOVER_TAU = 0.045
         const val GLASS_RETURN_TAU = 0.022
-        const val FOLLOW_TAU = 0.016
-        const val VELOCITY_TAU = 0.032
+        const val FOLLOW_TAU = 0.022
+        const val VELOCITY_TAU = 0.040
 
         fun springStep(
             x: Double, vel: Double, target: Double, dt: Double,

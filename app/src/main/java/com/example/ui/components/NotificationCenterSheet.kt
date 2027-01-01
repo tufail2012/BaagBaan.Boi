@@ -768,6 +768,12 @@ fun NotificationCenterSheet(
                         Surface(
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
+                            } else if (isMenusGlassActive) {
+                                when {
+                                    notifIsAmoled -> Color(0xFF14171F).copy(alpha = 0.56f)
+                                    notifIsDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.52f)
+                                    else -> Color.White.copy(alpha = 0.50f)
+                                }
                             } else {
                                 when {
                                     notifIsAmoled -> Color(0xFF18181B)
@@ -777,8 +783,12 @@ fun NotificationCenterSheet(
                             },
                             shape = CircleShape,
                             border = if (isSelected) null else BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (notifIsDark) 0.35f else 0.55f)
+                                width = if (isMenusGlassActive) 0.85.dp else 1.dp,
+                                color = if (isMenusGlassActive) {
+                                    Color.White.copy(alpha = if (notifIsDark || notifIsAmoled) 0.18f else 0.70f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (notifIsDark) 0.35f else 0.55f)
+                                }
                             ),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -1102,9 +1112,13 @@ private fun SummaryStatTile(
         modifier = modifier
             .then(
                 if (isGlassMode) {
-                    val glassFill = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
-                    val glassBorder = if (selected) accent else Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f)
-                    val borderWidth = if (selected) 1.6.dp else 0.75.dp
+                    val glassFill = when {
+                        isAmoled -> Color(0xFF14171F).copy(alpha = 0.56f)
+                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.52f)
+                        else -> Color.White.copy(alpha = 0.50f)
+                    }
+                    val glassBorder = if (selected) accent else Color.White.copy(alpha = if (isDark || isAmoled) 0.18f else 0.70f)
+                    val borderWidth = if (selected) 1.6.dp else 0.85.dp
                     Modifier
                         .background(glassFill, shape)
                         .border(borderWidth, glassBorder, shape)
@@ -1308,13 +1322,17 @@ private fun NotificationCardItem(
                 .expressiveExpand()
                 .then(
                     if (isGlassMode) {
-                        val glassFill = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
-                        val glassBorder = if (!notification.isRead) {
-                            primaryAccent.copy(alpha = if (isDark) 0.42f else 0.30f)
-                        } else {
-                            Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f)
+                        val glassFill = when {
+                            isAmoled -> Color(0xFF14171F).copy(alpha = 0.56f)
+                            isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.52f)
+                            else -> Color.White.copy(alpha = 0.50f)
                         }
-                        val borderWidth = if (!notification.isRead) 1.dp else 0.75.dp
+                        val glassBorder = if (!notification.isRead) {
+                            primaryAccent.copy(alpha = if (isDark || isAmoled) 0.46f else 0.34f)
+                        } else {
+                            Color.White.copy(alpha = if (isDark || isAmoled) 0.18f else 0.70f)
+                        }
+                        val borderWidth = if (!notification.isRead) 1.dp else 0.85.dp
                         Modifier
                             .background(glassFill, cardShape)
                             .border(borderWidth, glassBorder, cardShape)

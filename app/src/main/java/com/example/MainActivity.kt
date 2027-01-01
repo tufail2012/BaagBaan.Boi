@@ -306,6 +306,9 @@ class MainActivity : FragmentActivity() {
                     val inWindowDialogHost = androidx.compose.runtime.remember {
                         com.example.ui.components.InWindowDialogHostState()
                     }
+                    val morphMenuOverlayController = androidx.compose.runtime.remember {
+                        com.example.ui.components.MorphMenuOverlayController()
+                    }
                     val glassMagnifierController = androidx.compose.runtime.remember {
                         com.example.ui.components.GlassMagnifierController()
                     }
@@ -326,6 +329,7 @@ class MainActivity : FragmentActivity() {
                     val rootHazeState = rememberHazeState()
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
+                        com.example.ui.components.LocalMorphMenuOverlayController provides morphMenuOverlayController,
                         com.example.ui.components.LocalInWindowGlassHostAvailable provides realGlassActive,
                         com.example.ui.components.LocalAppGlassHazeState provides (if (realGlassActive) rootHazeState else null),
                         com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController,
@@ -400,6 +404,12 @@ class MainActivity : FragmentActivity() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .zIndex(100f)
+                                )
+                                com.example.ui.components.MorphMenuOverlayHost(
+                                    controller = morphMenuOverlayController,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(140f)
                                 )
                                 com.example.ui.components.LiquidGlassToastHost(
                                     modifier = Modifier

@@ -73,9 +73,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import com.example.ui.components.AgriSegmentedControl
-import com.example.ui.components.LocalMorphMenuOverlayController
-import com.example.ui.components.MorphMenuOverlayController
-import com.example.ui.components.MorphMenuOverlayHost
 import com.example.ui.components.FarmerFormScreen
 import com.example.ui.components.FarmerRecordsScreen
 import com.example.ui.components.PremiumGlassAmbientBackdrop
@@ -288,7 +285,6 @@ fun AgriCropMainScreen(
     val hazeState = remember { HazeState() }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val morphMenuOverlayController = remember { MorphMenuOverlayController() }
     val recordCardMorphController = remember { com.example.ui.animation.RecordCardMorphController() }
     val bottomBarMorphController = remember { BottomBarMorphController() }
     val completionBurstController = remember { CompletionBurstController() }
@@ -420,7 +416,6 @@ fun AgriCropMainScreen(
 
     CompositionLocalProvider(
         com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.isRealGlassActive()) hazeState else null),
-        LocalMorphMenuOverlayController provides morphMenuOverlayController,
         com.example.ui.animation.LocalRecordCardMorphController provides recordCardMorphController,
         LocalBottomBarMorphController provides bottomBarMorphController,
         LocalCompletionBurstController provides completionBurstController
@@ -1888,14 +1883,6 @@ fun AgriCropMainScreen(
                     .zIndex(100f)
             )
         }
-
-        // In-window host for MorphPopupMenu overlays so Liquid Glass refraction works safely above all screens.
-        MorphMenuOverlayHost(
-            controller = morphMenuOverlayController,
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(999f)
-        )
     }
 }
 

@@ -6,6 +6,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -106,23 +107,24 @@ internal fun GlassSelectionPill(
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val hasCustomPillColor = com.example.ui.theme.LiquidGlassSettings.selectionPillColor != 0
     val baseRestingColor = if (hasCustomPillColor) {
-        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0.08f, 0.24f))
-    } else if (isDarkOrAmoled) {
-        Color.White.copy(alpha = 0.13f)
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0.12f, 0.28f))
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.085f)
+        fillColor.copy(alpha = 0.20f)
     }
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
     val restingTint = baseRestingColor.copy(alpha = (baseRestingColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
+    val restingBorderColor = fillColor.copy(
+        alpha = ((if (isDarkOrAmoled) 0.34f else 0.28f) * (1f - liftAmount)).coerceIn(0f, 1f)
+    )
 
     val hazeState = LocalAppGlassHazeState.current
     val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
         hazeState != null
-    val lensGlassStyle = remember(shape, isDarkOrAmoled) {
+    val lensGlassStyle = remember(shape, isDarkOrAmoled, fillColor) {
         HazeGlassStyle.clear.then {
             this.shape(shape)
             optics {
@@ -133,26 +135,22 @@ internal fun GlassSelectionPill(
                 )
             }
             backgroundColor(Color.Transparent)
-            tint(if (isDarkOrAmoled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f))
-            whitePoint(if (isDarkOrAmoled) -0.04f else 0.04f)
-            contrast(if (isDarkOrAmoled) -0.06f else 0.04f)
+            tint(fillColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.14f))
+            whitePoint(if (isDarkOrAmoled) -0.04f else 0.03f)
+            contrast(if (isDarkOrAmoled) -0.05f else 0.04f)
             chromaMultiplier(1.08f)
             ambientResponse(if (isDarkOrAmoled) 0.06f else 0.08f)
             chromaticAberrationStrength(0.04f)
             specularIntensity(if (isDarkOrAmoled) 0.36f else 0.48f)
             rimHighlight(
-                intensity = if (isDarkOrAmoled) 0.36f else 0.65f,
+                intensity = if (isDarkOrAmoled) 0.38f else 0.65f,
                 width = 1.0.dp,
-                sides = 0.15f
+                sides = 0.20f
             )
             edgeOutline(
-                color = if (isDarkOrAmoled) {
-                    Color.White.copy(alpha = 0.22f)
-                } else {
-                    Color(0xFF0F172A).copy(alpha = 0.14f)
-                },
-                width = 0.7.dp,
-                topAndBottomStrength = 0.35f
+                color = fillColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.26f),
+                width = 0.75.dp,
+                topAndBottomStrength = 0.45f
             )
             edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.10f))
         }
@@ -170,6 +168,7 @@ internal fun GlassSelectionPill(
                 modifier = Modifier
                     .matchParentSize()
                     .background(color = restingTint, shape = shape)
+                    .border(width = 0.7.dp, color = restingBorderColor, shape = shape)
             )
         }
         if (isLiquid && canRenderRealGlass && hazeState != null && liftAmount > 0.02f) {
