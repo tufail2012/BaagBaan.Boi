@@ -337,23 +337,30 @@ internal fun Modifier.opticalFoldLiquidGlass(
                             refractionFoldStrength = 0f
                         )
                         isCardOrForm -> copy(
-                            blurRadius = OpticalSizeValue.Fixed(2.dp),
-                            refractionStrength = 0.65f,
-                            refractionFoldStrength = 0.38f
+                            blurRadius = OpticalSizeValue.Fixed(1.5.dp),
+                            refractionStrength = 0.72f,
+                            refractionFoldStrength = 0.12f
                         )
                         else -> copy(
                             blurRadius = OpticalSizeValue.Fixed(1.25.dp),
-                            refractionStrength = 0.90f,
-                            refractionFoldStrength = 0.62f
+                            refractionStrength = 0.88f,
+                            refractionFoldStrength = 0.18f
                         )
                     }
                 }
                 backgroundColor(Color.Transparent)
-                if (isFloatingChrome) {
-                    whitePoint(if (isDarkOrAmoled) 0f else -0.05f)
-                    contrast(0.12f)
+                if (!isSheet && !isMenu) {
+                    whitePoint(if (isDarkOrAmoled) 0f else -0.02f)
+                    contrast(if (isFloatingChrome) 0.08f else 0.06f)
+                    chromaMultiplier(if (isFloatingChrome) 1.08f else 1.04f)
                 }
-                chromaticAberrationStrength(if (isFloatingChrome) 0.04f else 0f)
+                chromaticAberrationStrength(
+                    when {
+                        isFloatingChrome -> 0.06f
+                        isCardOrForm -> 0.03f
+                        else -> 0f
+                    }
+                )
                 specularIntensity(
                     if (isFloatingChrome) {
                         if (isDarkOrAmoled) 0.55f else 0.42f

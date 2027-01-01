@@ -5,7 +5,6 @@
  */
 package com.example.ui.components
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,12 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.Constraints
@@ -29,6 +25,7 @@ import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LocalLiquidGlassConfig
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.roundToInt
 
@@ -104,7 +101,7 @@ internal fun GlassSelectionPill(
     val tintColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
-    val isLightMode = !isAppInDarkMode() && !isAppInAmoledMode()
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
     val isLiftedLens = liftAmount > 0.05f
@@ -114,9 +111,36 @@ internal fun GlassSelectionPill(
     val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
         hazeState != null
-    val lensGlassStyle = remember(shape) {
+    val lensGlassStyle = remember(shape, isDarkOrAmoled) {
         HazeGlassStyle.clear.then {
             this.shape(shape)
+            optics {
+                copy(
+                    blurRadius = OpticalSizeValue.Fixed(0.dp),
+                    refractionStrength = 0.95f,
+                    refractionFoldStrength = 0.16f
+                )
+            }
+            backgroundColor(Color.Transparent)
+            tint(Color.Transparent)
+            whitePoint(if (isDarkOrAmoled) -0.02f else 0f)
+            contrast(0.08f)
+            chromaMultiplier(1.08f)
+            chromaticAberrationStrength(0.07f)
+            specularIntensity(if (isDarkOrAmoled) 0.72f else 0.62f)
+            rimHighlight(
+                intensity = if (isDarkOrAmoled) 0.90f else 0.80f,
+                width = 1.2.dp,
+                sides = 0.35f
+            )
+            edgeOutline(
+                color = if (isDarkOrAmoled) {
+                    Color.White.copy(alpha = 0.42f)
+                } else {
+                    Color.White.copy(alpha = 0.60f)
+                },
+                width = 0.75.dp
+            )
         }
     }
 
@@ -126,23 +150,33 @@ internal fun GlassSelectionPill(
                 scaleX = motion.squashScaleX
                 scaleY = motion.squashScaleY
             }
-            .then(
-                if (isLiftedLens && isLiquid && canRenderRealGlass && hazeState != null) {
-                    Modifier
-                        .shadow(
-                            elevation = (6f * liftAmount).dp,
-                            shape = shape,
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f)),
-                            spotColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f))
-                        )
-                        .hazeGlass(
-                            input = HazeInput.Sources(hazeState),
-                            style = lensGlassStyle
-                        )
-                } else {
-                    Modifier.background(color = restingTint, shape = shape)
-                }
-            ),
-    )
+    ) {
+        if (restingTint.alpha > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(color = restingTint, shape = shape)
+            )
+        }
+        if (isLiftedLens && isLiquid && canRenderRealGlass && hazeState != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        alpha = ((liftAmount - 0.05f) / 0.25f).coerceIn(0f, 1f)
+                    }
+                    .shadow(
+                        elevation = (5f * liftAmount).dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = (0.12f * liftAmount).coerceIn(0f, 0.12f)),
+                        spotColor = Color.Black.copy(alpha = (0.12f * liftAmount).coerceIn(0f, 0.12f))
+                    )
+                    .hazeGlass(
+                        input = HazeInput.Sources(hazeState),
+                        style = lensGlassStyle
+                    )
+            )
+        }
+    }
 }

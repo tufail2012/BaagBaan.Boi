@@ -13,7 +13,10 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -37,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,11 +57,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -154,7 +164,6 @@ fun AgriBottomNav(
 
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val tabShape = remember { RoundedCornerShape(percent = 100) }
-    val container = MaterialTheme.colorScheme.surface
     val n = navItems.size
 
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
@@ -202,10 +211,20 @@ fun AgriBottomNav(
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
-    val panelOffsetAnim = remember { Animatable(0f) }
+    var panelOffsetRaw by remember { mutableFloatStateOf(0f) }
+    var panelDragHeld by remember { mutableStateOf(false) }
+    LaunchedEffect(panelDragHeld) {
+        if (panelDragHeld || panelOffsetRaw == 0f) return@LaunchedEffect
+        Animatable(panelOffsetRaw).animateTo(
+            targetValue = 0f,
+            animationSpec = spring(dampingRatio = 1f, stiffness = 300f)
+        ) {
+            panelOffsetRaw = value
+        }
+    }
     val panelOffsetPx by remember(density) {
         derivedStateOf {
-            val fraction = (panelOffsetAnim.value / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
+            val fraction = (panelOffsetRaw / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
             val sign = if (fraction < 0f) -1f else if (fraction > 0f) 1f else 0f
             with(density) { 4.dp.toPx() * sign * EaseOut.transform(abs(fraction)) }
         }
@@ -218,7 +237,28 @@ fun AgriBottomNav(
 
     val rowHeightPx = rowSize.height.toFloat()
     val restSize = androidx.compose.ui.geometry.Size(tabWidthPx, rowHeightPx)
-    val flatLiftedSize = androidx.compose.ui.geometry.Size(restSize.width * 1.07f, restSize.height * 1.07f)
+    val pillGrowPx = with(density) { PILL_GROW_HEIGHT.toPx() }
+    val flatLiftedSize = if (navGlassEnabled) {
+        androidx.compose.ui.geometry.Size(
+            width = restSize.width * 1.12f,
+            height = restSize.height + pillGrowPx
+        )
+    } else {
+        androidx.compose.ui.geometry.Size(
+            width = restSize.width * 1.07f,
+            height = restSize.height * 1.07f
+        )
+    }
+    val platterScale = if (skipMotion) 1f else 1f + (PLATTER_BREATHE_SCALE - 1f) * motion.lift.coerceIn(0f, 1f)
+    val hoveredIndex by remember(n, selectedIndex) {
+        derivedStateOf {
+            if (motion.isDraggingNow) {
+                motion.position.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+            } else {
+                selectedIndex
+            }
+        }
+    }
     val pillCenterInRow: (Float) -> androidx.compose.ui.geometry.Offset = { position ->
         val x = position * tabStepPx + tabWidthPx / 2f
         androidx.compose.ui.geometry.Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
@@ -267,110 +307,126 @@ fun AgriBottomNav(
             .fillMaxWidth()
             .graphicsLayer {
                 translationX = panelOffsetPx
+                scaleX = platterScale
+                scaleY = platterScale
             }
     ) {
-        Box(
-            modifier = containerModifier
-                .padding(PILL_INSET)
-        ) {
-            if (indicatorStyle == NavIndicatorStyle.PILL && showPill) {
-                if (navGlassEnabled) {
-                    GlassSelectionPill(
-                        motion = motion,
-                        fillColor = resolvedAccent,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, flatLiftedSize) },
-                            ),
-                    )
-                } else {
-                    FlatSelectionPill(
-                        color = resolvedAccent,
-                        isGlassMode = false,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, flatLiftedSize) },
-                            ),
-                    )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(containerModifier)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(PILL_INSET)
+            ) {
+                if (indicatorStyle == NavIndicatorStyle.PILL && showPill) {
+                    if (navGlassEnabled) {
+                        GlassSelectionPill(
+                            motion = motion,
+                            fillColor = resolvedAccent,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, flatLiftedSize) },
+                                ),
+                        )
+                    } else {
+                        FlatSelectionPill(
+                            color = resolvedAccent,
+                            isGlassMode = false,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, flatLiftedSize) },
+                                ),
+                        )
+                    }
                 }
-            }
 
-            NavTabRow(
-                selectedIndex = selectedIndex,
-                hoveredIndex = selectedIndex,
-                navItems = navItems,
-                tabShape = tabShape,
-                selectedColor = selectedTabColor,
-                selectedLabelColor = selectedLabelColor,
-                unselectedColor = unselectedColor,
-                showLabels = showLabels,
-                indicatorStyle = indicatorStyle,
-                dotColor = resolvedAccent,
-                glassSpec = glassSpec,
-                onRowSize = { rowSize = it },
-                dragModifier = Modifier.pointerInput(n, tabStepPx, currentSelectedIndex, isRtl) {
-                    if (tabStepPx <= 0f) return@pointerInput
-                    val direction = if (isRtl) -1f else 1f
-                    var totalDrag = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            totalDrag = 0f
-                            coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
-                            motion.startDrag()
-                        },
-                        onDragCancel = {
-                            coroutineScope.launch {
-                                panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
-                            }
-                            motion.release(currentSelectedIndex)
-                        },
-                        onDragEnd = {
-                            coroutineScope.launch {
-                                panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
-                            }
-                            val ratio = totalDrag / tabStepPx
-                            val shift = if (abs(ratio) > 0.30f) ratio.roundToInt() else 0
-                            val newIndex = (currentSelectedIndex + shift).coerceIn(0, n - 1)
-                            motion.release(newIndex)
-                            if (newIndex != currentSelectedIndex) {
-                                onCategorySelected(navItems[newIndex].serviceCategory)
-                            }
-                        },
-                        onHorizontalDrag = { _, delta ->
-                            totalDrag += delta * direction
-                            coroutineScope.launch { panelOffsetAnim.snapTo(panelOffsetAnim.value + delta) }
-                            val dragOffset = when {
-                                totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
-                                totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
-                                else -> totalDrag
-                            }
-                            val livePos = (currentSelectedIndex + dragOffset / tabStepPx)
-                                .coerceIn(-0.22f, (n - 1) + 0.22f)
-                            motion.dragTo(livePos)
-
-                            val approximateTab = livePos
-                                .coerceIn(0f, (n - 1).toFloat())
-                                .roundToInt()
-                            if (approximateTab != lastHapticTab) {
-                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                lastHapticTab = approximateTab
+                NavTabRow(
+                    selectedIndex = selectedIndex,
+                    hoveredIndex = hoveredIndex,
+                    magnifyLift = if (skipMotion) 0f else motion.lift.coerceIn(0f, 1f),
+                    navItems = navItems,
+                    tabShape = tabShape,
+                    selectedColor = selectedTabColor,
+                    selectedLabelColor = selectedLabelColor,
+                    unselectedColor = unselectedColor,
+                    showLabels = showLabels,
+                    indicatorStyle = indicatorStyle,
+                    dotColor = resolvedAccent,
+                    glassSpec = glassSpec,
+                    onRowSize = { rowSize = it },
+                    dragModifier = Modifier.pointerInput(n, tabStepPx, rowSize.width, currentSelectedIndex, isRtl) {
+                        if (tabStepPx <= 0f || rowSize.width <= 0) return@pointerInput
+                        fun fingerToPosition(xPx: Float): Float {
+                            val logicalX = if (isRtl) rowSize.width - xPx else xPx
+                            val rawPos = (logicalX / tabStepPx) - 0.5f
+                            return when {
+                                rawPos < 0f -> (rawPos * 0.25f).coerceAtLeast(-0.22f)
+                                rawPos > (n - 1).toFloat() -> ((n - 1) + (rawPos - (n - 1)) * 0.25f).coerceAtMost((n - 1) + 0.22f)
+                                else -> rawPos
                             }
                         }
-                    )
-                },
-                onTabClick = { index, item ->
-                    motion.animateTo(index)
-                    if (index != currentSelectedIndex) {
-                        lastHapticTab = index
-                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val touchedTab = fingerToPosition(down.position.x).coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                            val pressedSelectedTab = touchedTab == currentSelectedIndex
+                            if (pressedSelectedTab) {
+                                motion.beginPress()
+                            }
+                            val slop = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                change.consume()
+                            }
+                            if (slop != null) {
+                                panelDragHeld = true
+                                panelOffsetRaw = 0f
+                                motion.startDrag()
+                                var latestPos = fingerToPosition(slop.position.x)
+                                motion.dragTo(latestPos)
+                                val completed = horizontalDrag(slop.id) { change ->
+                                    val deltaX = change.positionChange().x
+                                    change.consume()
+                                    panelOffsetRaw += deltaX
+                                    latestPos = fingerToPosition(change.position.x)
+                                    motion.dragTo(latestPos)
+
+                                    val approximateTab = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                    if (approximateTab != lastHapticTab) {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        lastHapticTab = approximateTab
+                                    }
+                                }
+                                panelDragHeld = false
+                                if (completed) {
+                                    val newIndex = latestPos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                    motion.release(newIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        onCategorySelected(navItems[newIndex].serviceCategory)
+                                    }
+                                } else {
+                                    motion.release(currentSelectedIndex)
+                                }
+                            } else if (pressedSelectedTab) {
+                                motion.endPress()
+                            }
+                        }
+                    },
+                    onTabClick = { index, item ->
+                        motion.animateTo(index)
+                        if (index != currentSelectedIndex) {
+                            lastHapticTab = index
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        }
+                        onCategorySelected(item.serviceCategory)
                     }
-                    onCategorySelected(item.serviceCategory)
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -451,6 +507,7 @@ private data class PagerDragSnapshot(
 private fun NavTabRow(
     selectedIndex: Int,
     hoveredIndex: Int = selectedIndex,
+    magnifyLift: Float = 0f,
     navItems: List<AgriNavItem>,
     tabShape: androidx.compose.ui.graphics.Shape,
     selectedColor: Color,
@@ -468,6 +525,7 @@ private fun NavTabRow(
         horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
         modifier = Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .onSizeChanged(onRowSize)
             .then(dragModifier)
     ) {
@@ -482,11 +540,24 @@ private fun NavTabRow(
                 label = "navTabScale"
             )
             val popScale = rememberSelectionBounce(isSelected)
+            val lensMagnify = if (isHovered && magnifyLift > 0.01f) {
+                1f + (TAB_MAGNIFY_SCALE - 1f) * magnifyLift
+            } else {
+                1f
+            }
             Column(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer {
+                        scaleX = lensMagnify
+                        scaleY = lensMagnify
+                    }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Tab
+                        selected = isSelected
+                    }
                     .testTag(item.testTag)
                     .clip(tabShape)
                     .clickable(
