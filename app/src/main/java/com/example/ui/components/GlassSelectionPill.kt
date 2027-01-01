@@ -158,12 +158,12 @@ internal fun GlassSelectionPill(
                     .background(color = restingTint, shape = shape)
             )
         }
-        if (isLiftedLens && isLiquid && canRenderRealGlass && hazeState != null) {
+        if (isLiquid && canRenderRealGlass && hazeState != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        alpha = ((liftAmount - 0.05f) / 0.25f).coerceIn(0f, 1f)
+                        alpha = (0.85f + 0.15f * liftAmount).coerceIn(0f, 1f)
                     }
                     .shadow(
                         elevation = (5f * liftAmount).dp,

@@ -85,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -1148,78 +1149,72 @@ private fun EditorSegmentedSwitch(
     isDark: Boolean,
     isAmoled: Boolean
 ) {
-    val trackColor = if (isAmoled) {
-        Color(0xFF1C1C22)
+    val isMaterialLook = MaterialLookPreference.enabled
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
+    val activeColor = if (isMaterialLook) {
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.7f else 0.85f)
+        adaptiveGlassPillAccent(
+            accent = MaterialTheme.colorScheme.primary,
+            isDarkOrAmoled = isDark || isAmoled
+        )
     }
-    val activePillColor = if (isAmoled) {
-        Color(0xFF2B2B33)
-    } else {
-        MaterialTheme.colorScheme.surface
+    val inactiveColor = when {
+        isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
+        isDark || isAmoled -> Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.68f, visLevel))
+        else -> Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.62f, visLevel))
     }
-    val pillShape = RoundedCornerShape(percent = 50)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(pillShape)
-            .background(trackColor, pillShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        val options = listOf(
+    val options = remember {
+        listOf(
             "Edit Message" to Icons.Outlined.Edit,
             "Preview" to Icons.Outlined.Visibility
         )
-        options.forEachIndexed { index, (label, icon) ->
-            val selected = index == selectedIndex
-            val bg by animateColorAsState(
-                targetValue = if (selected) activePillColor else Color.Transparent,
-                animationSpec = tween(160),
-                label = "SegmentBg"
-            )
-            val fg by animateColorAsState(
-                targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = tween(160),
-                label = "SegmentFg"
-            )
+    }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(40.dp)
-                    .clip(pillShape)
-                    .background(bg, pillShape)
-                    .clickable { onSelect(index) },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = fg,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = label,
-                        fontSize = 13.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = fg,
-                        maxLines = 1
-                    )
+    RealGlassPillBar(
+        itemCount = 2,
+        selectedIndex = selectedIndex.coerceIn(0, 1),
+        onSelect = onSelect,
+        onSelectFromDrag = onSelect,
+        testTags = listOf("template_tab_edit", "template_tab_preview"),
+        hazeState = LocalAppGlassHazeState.current,
+        accentColor = MaterialTheme.colorScheme.primary,
+        barHeight = 44.dp,
+        modifier = Modifier.fillMaxWidth(),
+        tabContent = { index, isSelected, scale ->
+            val (label, icon) = options[index]
+            val fg by animateColorAsState(
+                targetValue = if (isSelected) activeColor else inactiveColor,
+                animationSpec = if (isMaterialLook) com.example.ui.theme.ExpressiveSprings.effects() else tween(160),
+                label = "SegmentFg_$index"
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
                 }
+            ) {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = label,
+                    fontSize = 13.5.sp,
+                    fontWeight = com.example.ui.theme.boostTextWeight(
+                        if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        visLevel
+                    ),
+                    color = fg,
+                    maxLines = 1
+                )
             }
         }
-    }
+    )
 }
 
 private fun buildReadableTemplatePreview(

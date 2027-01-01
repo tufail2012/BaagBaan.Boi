@@ -712,7 +712,14 @@ fun FarmerRecordsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    ) {
+                    .then(
+                        if (effectiveHazeState != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
                 val recordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -1128,6 +1135,13 @@ fun FarmerRecordsScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .then(
+                        if (effectiveHazeState != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 2f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .padding(start = 16.dp, end = 16.dp, top = headerTopPadding)
                     .onSizeChanged { floatingControlsHeightPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(10.dp)

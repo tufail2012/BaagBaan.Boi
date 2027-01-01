@@ -1150,6 +1150,7 @@ fun FarmerFormScreen(
             }
         }
 
+        val activeHaze = hazeState ?: LocalAppGlassHazeState.current
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -1180,6 +1181,13 @@ fun FarmerFormScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollGlassSource()
+                    .then(
+                        if (activeHaze != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                            Modifier.hazeSource(state = activeHaze, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 AnimatedContent(
                     targetState = subTabTransitionKey,
@@ -3782,18 +3790,25 @@ fun FarmerFormScreen(
         modifier = Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
+            .then(
+                if (activeHaze != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                    Modifier.hazeSource(state = activeHaze, zIndex = 2f)
+                } else {
+                    Modifier
+                }
+            )
             .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding())
             .onSizeChanged { floatingControlsHeightPx = it.height },
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (hazeState != null) {
+        if (activeHaze != null) {
             AgriSegmentedControl(
                 selectedMode = viewMode,
                 onModeSelected = {
                     haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                     viewModel.setViewMode(it)
                 },
-                hazeState = hazeState,
+                hazeState = activeHaze,
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,
@@ -3808,7 +3823,7 @@ fun FarmerFormScreen(
                     viewModel.selectPruningSubTab(it)
                 },
                 accentColor = formAccent,
-                hazeState = hazeState,
+                hazeState = activeHaze,
                                 modifier = Modifier.fillMaxWidth()
             )
         } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
@@ -3820,7 +3835,7 @@ fun FarmerFormScreen(
                     viewModel.selectRootstockSubTab(subTab, genevaOpt)
                 },
                 accentColor = formAccent,
-                hazeState = hazeState,
+                hazeState = activeHaze,
                                 modifier = Modifier.fillMaxWidth()
             )
         }

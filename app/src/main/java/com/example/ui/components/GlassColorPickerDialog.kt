@@ -112,8 +112,6 @@ fun GlassColorPickerDialog(
     val labelColor = MaterialTheme.colorScheme.onSurface
     val secondaryLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val separatorColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.65f)
-    val segmentedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val segmentedSelectedColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
 
     val initialHsv = remember(initialColor) { colorToHsvTriple(initialColor) }
     var hue by remember { mutableFloatStateOf(initialHsv.first) }
@@ -211,39 +209,17 @@ fun GlassColorPickerDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Segmented control with three tabs: Grid, Spectrum, Sliders
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(segmentedTrackColor)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ColorPickerTab.entries.forEachIndexed { index, tab ->
-                    val isSelected = selectedTab == index
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) segmentedSelectedColor else Color.Transparent)
-                            .clickable {
-                                haptics.play(Haptic.Select)
-                                selectedTab = index
-                            }
-                            .padding(vertical = 7.dp)
-                            .testTag("color_picker_tab_${tab.name.lowercase()}"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = tab.label,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = labelColor,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
+            AgriSegmentedControl(
+                options = ColorPickerTab.entries.map { it.label },
+                selectedIndex = selectedTab,
+                onOptionSelected = { selectedTab = it },
+                hazeState = LocalAppGlassHazeState.current,
+                accentColor = MaterialTheme.colorScheme.primary,
+                optionTestTags = ColorPickerTab.entries.map { "color_picker_tab_${it.name.lowercase()}" },
+                barHeight = 38.dp,
+                fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 

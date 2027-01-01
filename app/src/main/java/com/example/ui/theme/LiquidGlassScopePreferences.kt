@@ -37,7 +37,7 @@ object LiquidGlassScopePreferences {
         private set
     var controlsAndSlidersEnabled by mutableStateOf(true)
         private set
-    var newEntryFormsEnabled by mutableStateOf(false)
+    var newEntryFormsEnabled by mutableStateOf(true)
         private set
 
     private var initialized = false
@@ -50,7 +50,7 @@ object LiquidGlassScopePreferences {
         dashboardAndToolsEnabled = prefs.getBoolean(KEY_DASHBOARD_AND_TOOLS, true)
         menusAndDialogsEnabled = prefs.getBoolean(KEY_MENUS_AND_DIALOGS, true)
         controlsAndSlidersEnabled = prefs.getBoolean(KEY_CONTROLS_AND_SLIDERS, true)
-        newEntryFormsEnabled = prefs.getBoolean(KEY_NEW_ENTRY_FORMS, false)
+        newEntryFormsEnabled = prefs.getBoolean(KEY_NEW_ENTRY_FORMS, true)
         LiquidGlassSettings.setNavBarGlassEnabled(context, navAndHeaderEnabled)
         initialized = true
     }

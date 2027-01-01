@@ -1068,20 +1068,36 @@ fun AgriCropMainScreen(
                                 com.example.ui.components.LocalFloatingRefreshOverlay provides floatingRefreshOverlay
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .then(
-                                            if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
-                                                Modifier.hazeSource(state = hazeState, zIndex = 1f)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
                                 if (selectedService.equals("Bookings", ignoreCase = true)) {
-                                    UserBookingsSection(viewModel = userDashboardViewModel)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                                    Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                    ) {
+                                        UserBookingsSection(viewModel = userDashboardViewModel)
+                                    }
                                 } else if (selectedService.equals("Attendance", ignoreCase = true)) {
-                                    UserAttendanceSection(viewModel = userDashboardViewModel)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                                    Modifier.hazeSource(state = hazeState, zIndex = 1f)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                    ) {
+                                        UserAttendanceSection(viewModel = userDashboardViewModel)
+                                    }
                                 } else {
                                     Box(modifier = Modifier.fillMaxSize()) {
 

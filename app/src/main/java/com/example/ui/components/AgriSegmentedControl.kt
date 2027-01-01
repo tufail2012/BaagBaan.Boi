@@ -250,6 +250,8 @@ internal fun RealGlassPillBar(
     modifier: Modifier = Modifier,
     barHeight: Dp = 48.dp,
     allowRetapIndex: Int? = null,
+    onPreviewIndex: ((Int) -> Unit)? = null,
+    suppressDefaultHaptics: Boolean = false,
     tabContent: @Composable (index: Int, isSelected: Boolean, scale: Float) -> Unit
 ) {
     if (itemCount <= 0) return
@@ -333,10 +335,14 @@ internal fun RealGlassPillBar(
                             indication = LocalIndication.current
                         ) {
                             if (index != clampedSelected) {
-                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                if (!suppressDefaultHaptics) {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                }
                                 onSelect(index)
                             } else if (allowRetapIndex == index) {
-                                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                if (!suppressDefaultHaptics) {
+                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                }
                                 onSelect(index)
                             }
                         }
@@ -370,6 +376,7 @@ internal fun RealGlassPillBar(
     val currentSelectedIndex by rememberUpdatedState(selectedIndex.coerceIn(0, itemCount - 1))
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnSelectFromDrag by rememberUpdatedState(onSelectFromDrag)
+    val currentOnPreviewIndex by rememberUpdatedState(onPreviewIndex)
 
     val hoveredIndex by remember(itemCount, selectedIndex) {
         derivedStateOf {
@@ -482,7 +489,9 @@ internal fun RealGlassPillBar(
                             onPressActiveUp = { motion.endPress() },
                             onDragStart = {
                                 motion.startDrag()
-                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                if (!suppressDefaultHaptics) {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                }
                             },
                             onDragCancel = {
                                 motion.release(currentSelectedIndex)
@@ -493,7 +502,10 @@ internal fun RealGlassPillBar(
                                 motion.dragTo(pos)
                                 val approx = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
                                 if (approx != lastHapticSegment) {
-                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    if (!suppressDefaultHaptics) {
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    }
+                                    currentOnPreviewIndex?.invoke(approx)
                                     lastHapticSegment = approx
                                 }
                             },
@@ -501,7 +513,9 @@ internal fun RealGlassPillBar(
                                 val newIndex = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
                                 motion.release(newIndex)
                                 if (newIndex != currentSelectedIndex) {
-                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    if (!suppressDefaultHaptics) {
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    }
                                     currentOnSelectFromDrag(newIndex)
                                 }
                             }
@@ -532,12 +546,16 @@ internal fun RealGlassPillBar(
                                 indication = null
                             ) {
                                 if (index != currentSelectedIndex) {
-                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    if (!suppressDefaultHaptics) {
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    }
                                     motion.animateTo(index)
                                     lastHapticSegment = index
                                     currentOnSelect(index)
                                 } else if (allowRetapIndex == index) {
-                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    if (!suppressDefaultHaptics) {
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    }
                                     currentOnSelect(index)
                                 }
                             }

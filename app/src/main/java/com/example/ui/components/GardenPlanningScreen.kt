@@ -516,7 +516,6 @@ fun GardenPlanningScreen(
         )
     }
 
-    val hasParentHazeSource = LocalAppGlassHazeState.current != null
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
     if (effectiveHazeState == null && com.example.ui.theme.isRealGlassActive()) {
         logMissingHazeSource("GardenPlanningScreen")
@@ -530,19 +529,7 @@ fun GardenPlanningScreen(
             color = if (showHeader) MaterialTheme.colorScheme.background else Color.Transparent
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (showHeader &&
-                            effectiveHazeState != null &&
-                            (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) &&
-                            !hasParentHazeSource
-                        ) {
-                            Modifier.hazeSource(state = effectiveHazeState)
-                        } else {
-                            Modifier
-                        }
-                    )
+                modifier = Modifier.fillMaxSize()
             ) {
                 // Consistent Main App Header
                 if (showHeader) {
@@ -1159,6 +1146,13 @@ fun GardenPlanningFormTab(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (effectiveHaze != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                        Modifier.hazeSource(state = effectiveHaze, zIndex = 1f)
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true
@@ -2995,6 +2989,13 @@ fun GardenPlanningFormTab(
         modifier = Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
+            .then(
+                if (effectiveHaze != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                    Modifier.hazeSource(state = effectiveHaze, zIndex = 2f)
+                } else {
+                    Modifier
+                }
+            )
             .padding(
                 start = 16.dp,
                 end = 16.dp,
@@ -3854,7 +3855,14 @@ fun GardenPlanningRecordsTab(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    ) {
+                    .then(
+                        if (effectiveHazeState != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 1f)
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
                 val gardenRecordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
@@ -4193,6 +4201,13 @@ fun GardenPlanningRecordsTab(
                     .align(Alignment.TopCenter)
                     .zIndex(10f)
                     .fillMaxWidth()
+                    .then(
+                        if (effectiveHazeState != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                            Modifier.hazeSource(state = effectiveHazeState, zIndex = 2f)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
