@@ -60,7 +60,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,6 +80,8 @@ import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.isWallpaperActiveFor
+import com.example.ui.components.LocalAppGlassHazeState
+import com.example.ui.components.LocalInsideGlassOverlay
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.haptics.Haptic
@@ -111,9 +115,12 @@ internal fun Modifier.appLockGlassSurface(
         !isMaterialLook &&
         isGlassSupported() &&
         LiquidGlassScopePreferences.isEnabled(area)
+    val insideGlassOverlay = LocalInsideGlassOverlay.current
+    val isInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
+    val hasHazeState = LocalAppGlassHazeState.current != null
 
     return when {
-        useRealGlass -> {
+        useRealGlass && !insideGlassOverlay && !isInSeparateWindow && hasHazeState -> {
             val rimBrush = if (accentBorder != null) {
                 Brush.verticalGradient(colors = listOf(accentBorder, accentBorder.copy(alpha = 0.55f)))
             } else {
@@ -134,6 +141,31 @@ internal fun Modifier.appLockGlassSurface(
                     allowOverlayGlass = true
                 )
                 .border(width = if (accentBorder != null) 1.25.dp else 0.85.dp, brush = rimBrush, shape = shape)
+        }
+        useRealGlass -> {
+            val rimBrush = if (accentBorder != null) {
+                Brush.verticalGradient(colors = listOf(accentBorder, accentBorder.copy(alpha = 0.55f)))
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark || isAmoled) 0.26f else 0.85f),
+                        Color.Black.copy(alpha = if (isDark || isAmoled) 0.12f else 0.08f)
+                    )
+                )
+            }
+            val frostedFill = if (isDark || isAmoled) {
+                Color.White.copy(alpha = 0.11f)
+            } else {
+                Color.White.copy(alpha = 0.72f)
+            }
+            this
+                .clip(shape)
+                .background(frostedFill, shape)
+                .border(
+                    width = if (accentBorder != null) 1.25.dp else 0.85.dp,
+                    brush = rimBrush,
+                    shape = shape
+                )
         }
         isMaterialLook -> {
             this

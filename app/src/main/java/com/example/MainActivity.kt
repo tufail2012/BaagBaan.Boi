@@ -376,10 +376,6 @@ class MainActivity : FragmentActivity() {
                                                     scaleY = scale
                                                     translationY = 10.dp.toPx() * pushBackProgress
                                                     transformOrigin = TransformOrigin(0.5f, 0.08f)
-                                                    clip = pushBackProgress > 0.01f
-                                                    if (clip) {
-                                                        shape = RoundedCornerShape((26f * pushBackProgress).dp)
-                                                    }
                                                 }
                                             } else {
                                                 Modifier

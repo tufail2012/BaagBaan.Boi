@@ -117,7 +117,7 @@ fun AppLockSetupSheet(
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val fragmentActivity = context as? FragmentActivity
+    val fragmentActivity = remember(context) { BiometricHelper.findFragmentActivity(context) }
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
@@ -157,7 +157,7 @@ fun AppLockSetupSheet(
     var passVisible1 by remember { mutableStateOf(false) }
     var passVisible2 by remember { mutableStateOf(false) }
 
-    val biometricStatus = remember { BiometricHelper.getBiometricStatus(context) }
+    val biometricStatus = remember(context) { BiometricHelper.getBiometricStatus(context) }
     val isBiometricAvailable = biometricStatus == BiometricHelper.BiometricStatus.AVAILABLE
 
     val useGlassSheet = com.example.ui.components.isGlassSupported() &&

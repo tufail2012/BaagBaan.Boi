@@ -130,13 +130,6 @@ fun LiquidGlassBottomSheet(
     val topSheetShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
 
     if (useLiquidSheet && inWindowHost != null) {
-        val pushBackState = LocalSheetPushBackState.current
-        DisposableEffect(pushBackState) {
-            pushBackState?.acquire()
-            onDispose {
-                pushBackState?.release()
-            }
-        }
         val context = LocalContext.current
         val density = LocalDensity.current
         val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
@@ -148,6 +141,7 @@ fun LiquidGlassBottomSheet(
         val currentModifier by rememberUpdatedState(modifier)
         val currentTitle by rememberUpdatedState(title)
         val currentShowDragHandle by rememberUpdatedState(showDragHandle)
+        val currentFallbackContainerColor by rememberUpdatedState(fallbackContainerColor)
         val currentContent by rememberUpdatedState(content)
         val currentSkipAnim by rememberUpdatedState(skipSheetAnim)
         val currentApplyNavBarsPadding by rememberUpdatedState(applyNavigationBarsPadding)
@@ -199,6 +193,11 @@ fun LiquidGlassBottomSheet(
                 }
 
                 val isDark = isAppInDarkMode()
+                val isAmoled = isAppInAmoledMode()
+                val resolvedFallbackBg = currentFallbackContainerColor
+                    ?: if (isAmoled) Color(0xD80E1016)
+                    else if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+                    else Color.White.copy(alpha = 0.88f)
                 val handleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
                     alpha = if (isDark) 0.42f else 0.30f
                 )
@@ -274,11 +273,19 @@ fun LiquidGlassBottomSheet(
                                 translationY = ((1f - progress.value) * travel + dragOffsetY.value).coerceAtLeast(0f)
                             }
                             .imePadding()
-                            .navLiquidGlass(
-                                shape = topSheetShape,
-                                isMenu = false,
-                                area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                                isSheet = true
+                            .then(
+                                if (sheetHeightPx > 0f && progress.value > 0.02f) {
+                                    Modifier.navLiquidGlass(
+                                        shape = topSheetShape,
+                                        isMenu = false,
+                                        area = LiquidGlassArea.MENUS_AND_DIALOGS,
+                                        isSheet = true
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(topSheetShape)
+                                        .background(resolvedFallbackBg, topSheetShape)
+                                }
                             )
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -323,7 +330,10 @@ fun LiquidGlassBottomSheet(
                                 )
                             }
 
-                            CompositionLocalProvider(LocalLiquidSheetDragModifier provides handleDragModifier) {
+                            CompositionLocalProvider(
+                                LocalLiquidSheetDragModifier provides handleDragModifier,
+                                LocalInsideGlassOverlay provides true
+                            ) {
                                 currentContent(this)
                             }
                         }
@@ -371,25 +381,30 @@ fun LiquidGlassBottomSheet(
             },
             modifier = modifier
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
+            CompositionLocalProvider(
+                LocalAppGlassHazeState provides null,
+                LocalInsideGlassOverlay provides true
             ) {
-                title?.let { headerText ->
-                    Text(
-                        text = headerText,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 8.dp)
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
+                ) {
+                    title?.let { headerText ->
+                        Text(
+                            text = headerText,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 8.dp)
+                        )
+                    }
+                    content(this)
                 }
-                content(this)
             }
         }
     }

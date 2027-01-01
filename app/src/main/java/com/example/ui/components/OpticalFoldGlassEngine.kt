@@ -28,8 +28,14 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
@@ -37,6 +43,13 @@ import dev.chrisbanes.haze.glass.OpticalSizePoint
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.RefractionProfile
 import dev.chrisbanes.haze.glass.hazeGlass
+
+/**
+ * Tracks whether the current composition is already rendered inside a glass overlay
+ * (such as a [LiquidGlassBottomSheet] or [MorphDialog] body) so child surfaces do not
+ * nest a second `hazeGlass` RuntimeShader pass inside the overlay.
+ */
+val LocalInsideGlassOverlay = compositionLocalOf { false }
 
 @Composable
 internal fun isLightDarkGlassEdgeActive(isDark: Boolean, isAmoled: Boolean): Boolean =
@@ -204,9 +217,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
         config.ios27DarkEdgesEnabled
 
     val activeHazeState = LocalAppGlassHazeState.current
+    val isInSeparateDialogWindow = (LocalView.current.parent as? DialogWindowProvider) != null
+    val insideGlassOverlay = LocalInsideGlassOverlay.current
     val useHazeGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
-        activeHazeState != null
+        activeHazeState != null &&
+        !isInSeparateDialogWindow &&
+        !insideGlassOverlay
 
     if (useHazeGlass) {
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
@@ -255,6 +272,43 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 themePrimary,
                 if (isDarkOrAmoled) 0.22f else 0.14f
             )
+        }
+
+        if (isSheet) {
+            val sheetBaseTint = if (isDarkOrAmoled) {
+                if (isAmoled) Color(0xFF0E1016) else themeContainer
+            } else {
+                Color.White
+            }
+            val sheetSurfaceTint = if (isDarkOrAmoled) {
+                sheetBaseTint.copy(alpha = if (isAmoled) 0.78f else 0.74f)
+            } else {
+                androidx.compose.ui.graphics.lerp(Color.White, uiColoredBase, 0.16f).copy(alpha = 0.78f)
+            }
+            val sheetBlurStyle = remember(sheetBaseTint, sheetSurfaceTint) {
+                HazeBlurStyle {
+                    backgroundColor(sheetBaseTint)
+                    blurRadius(20.dp)
+                    colorEffects(listOf(HazeColorEffect.tint(sheetSurfaceTint)))
+                    noiseFactor(0.03f)
+                }
+            }
+            val sheetEdgeBorder = if (lightDarkEdgesActive) {
+                Modifier.border(width = 0.85.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
+            } else {
+                Modifier.border(
+                    width = 0.85.dp,
+                    color = Color.White.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.65f),
+                    shape = shape
+                )
+            }
+            return this
+                .clip(shape)
+                .hazeBlur(
+                    input = HazeInput.Sources(activeHazeState),
+                    style = sheetBlurStyle
+                )
+                .then(sheetEdgeBorder)
         }
 
         val resolvedHazeGlassStyle = remember(

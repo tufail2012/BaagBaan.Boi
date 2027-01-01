@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.fragment.app.FragmentActivity
 import com.example.security.AppLockManager
 import com.example.security.BiometricHelper
 import com.example.security.UnlockMethod
+import com.example.ui.components.LocalInsideGlassOverlay
 import com.example.ui.components.MorphDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
@@ -57,7 +59,7 @@ fun AuthenticateVerificationDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val fragmentActivity = context as? FragmentActivity
+    val fragmentActivity = remember(context) { BiometricHelper.findFragmentActivity(context) }
     val currentMethod = appLockManager.preferences.unlockMethod
 
     val isDark = isAppInDarkMode()
@@ -117,6 +119,7 @@ fun AuthenticateVerificationDialog(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                CompositionLocalProvider(LocalInsideGlassOverlay provides true) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = title,
@@ -263,6 +266,7 @@ fun AuthenticateVerificationDialog(
                     ) {
                         TextButton(onClick = onDismiss) {
                             Text("Cancel", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

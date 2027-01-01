@@ -330,7 +330,11 @@ fun MorphDialog(
                 }
             }
         }
-        CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
+        CompositionLocalProvider(
+            LocalMorphDialogRequestClose provides requestClose,
+            LocalAppGlassHazeState provides null,
+            LocalInsideGlassOverlay provides true
+        ) {
             BackHandler(enabled = properties.dismissOnBackPress && !closeRequested) {
                 requestClose(null)
             }
@@ -556,6 +560,7 @@ fun MorphAlertDialog(
             color = effectiveContainerColor,
             tonalElevation = effectiveTonalElevation,
         ) {
+            CompositionLocalProvider(LocalInsideGlassOverlay provides true) {
             Column(
                 modifier = Modifier.padding(24.dp),
             ) {
@@ -634,6 +639,7 @@ fun MorphAlertDialog(
                         }
                     }
                 }
+            }
             }
         }
     }

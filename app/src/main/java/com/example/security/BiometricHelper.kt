@@ -1,6 +1,7 @@
 package com.example.security
 
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -15,14 +16,35 @@ object BiometricHelper {
         UNAVAILABLE
     }
 
+    fun findFragmentActivity(context: Context): FragmentActivity? {
+        var ctx: Context? = context
+        while (ctx is ContextWrapper) {
+            if (ctx is FragmentActivity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
+
     fun getBiometricStatus(context: Context): BiometricStatus {
-        val biometricManager = BiometricManager.from(context)
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
-        return when (biometricManager.canAuthenticate(authenticators)) {
-            BiometricManager.BIOMETRIC_SUCCESS -> BiometricStatus.AVAILABLE
-            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricStatus.NONE_ENROLLED
-            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> BiometricStatus.NOT_SUPPORTED
-            else -> BiometricStatus.UNAVAILABLE
+        return try {
+            val biometricManager = BiometricManager.from(context)
+            val strongResult = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            val resolvedResult = if (
+                strongResult == BiometricManager.BIOMETRIC_SUCCESS ||
+                strongResult == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+            ) {
+                strongResult
+            } else {
+                biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            }
+            when (resolvedResult) {
+                BiometricManager.BIOMETRIC_SUCCESS -> BiometricStatus.AVAILABLE
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricStatus.NONE_ENROLLED
+                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> BiometricStatus.NOT_SUPPORTED
+                else -> BiometricStatus.UNAVAILABLE
+            }
+        } catch (_: Throwable) {
+            BiometricStatus.UNAVAILABLE
         }
     }
 
@@ -39,32 +61,43 @@ object BiometricHelper {
         onError: (errorCode: Int, errString: CharSequence) -> Unit,
         onFailed: () -> Unit
     ) {
-        val executor = ContextCompat.getMainExecutor(activity)
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                super.onAuthenticationSucceeded(result)
-                onSuccess()
-            }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                super.onAuthenticationError(errorCode, errString)
-                onError(errorCode, errString)
-            }
-
-            override fun onAuthenticationFailed() {
-                super.onAuthenticationFailed()
-                onFailed()
-            }
+        if (activity.isFinishing || activity.isDestroyed) {
+            onError(BiometricPrompt.ERROR_HW_UNAVAILABLE, "Biometric authentication unavailable")
+            return
         }
+        try {
+            val executor = ContextCompat.getMainExecutor(activity)
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onSuccess()
+                }
 
-        val prompt = BiometricPrompt(activity, executor, callback)
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
-            .setNegativeButtonText(negativeButtonText)
-            .setConfirmationRequired(false)
-            .build()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    onError(errorCode, errString)
+                }
 
-        prompt.authenticate(promptInfo)
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    onFailed()
+                }
+            }
+
+            val prompt = BiometricPrompt(activity, executor, callback)
+            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setNegativeButtonText(negativeButtonText)
+                .setConfirmationRequired(false)
+                .build()
+
+            prompt.authenticate(promptInfo)
+        } catch (t: Throwable) {
+            onError(
+                BiometricPrompt.ERROR_HW_UNAVAILABLE,
+                t.localizedMessage ?: "Biometric authentication unavailable"
+            )
+        }
     }
 }
