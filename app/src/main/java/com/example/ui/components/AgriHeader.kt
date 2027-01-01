@@ -142,7 +142,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.glass.hazeGlassContainer
 import androidx.compose.foundation.shape.CornerBasedShape
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -663,15 +662,11 @@ fun AgriHeader(
                 // RIGHT SIDE: Compact Floating Glass Action Island
                 if (!isAttendanceScreen) {
                     Row(
-                        modifier = (if (isHeaderLiquidGlass) {
-                            Modifier.padding(vertical = 2.dp)
-                        } else {
-                            Modifier
-                                .then(islandSurfaceModifier)
-                                .padding(horizontal = 4.dp, vertical = 4.dp)
-                        }).then(if (isHeaderLiquidGlass) Modifier.hazeGlassContainer(mergeDistance = 10.dp) else Modifier),
+                        modifier = Modifier
+                            .then(islandSurfaceModifier)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (isHeaderLiquidGlass) 6.dp else 2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         IconButton(
                             onClick = onOpenNotifications,
@@ -680,15 +675,7 @@ fun AgriHeader(
                                 .testTag("header_notifications_button")
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                    .then(
-                                        if (isHeaderLiquidGlass) {
-                                            Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
+                                modifier = Modifier.size(38.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 BadgedBox(
@@ -749,17 +736,7 @@ fun AgriHeader(
                                 .testTag("header_search_button")
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                    .then(
-                                        if (isHeaderLiquidGlass) {
-                                            Modifier
-                                                .clip(CircleShape)
-                                                .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
+                                modifier = Modifier.size(38.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (headerAdaptiveGlassForeground) {
@@ -803,7 +780,7 @@ fun AgriHeader(
                                 photoUrl = effectivePhotoUrl,
                                 currentUserEmail = currentUserEmail,
                                 isDark = isDark,
-                                glassCircle = isHeaderLiquidGlass,
+                                glassCircle = false,
                                 onClick = {
                                     haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                     menuExpanded = true
@@ -902,16 +879,16 @@ fun AgriHeader(
                                 .background(flatHeaderBg, flatHeaderShape)
                                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), flatHeaderShape)
                         } else if (isGlassSupported()) {
-                            // In Liquid Glass mode, title pill and action buttons are sibling glass pieces
-                            // inside GlassEffectContainer so the action buttons form smooth liquid necks.
                             Modifier
+                                .liquidGlassNav(shape = headerShape, allowOverlayGlass = true)
+                                .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
                         } else {
                             Modifier
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
                         }
                     )
-                    .padding(if (isHeaderLiquidGlass) 2.dp else 6.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -920,18 +897,7 @@ fun AgriHeader(
                 ) {
                     // Left App Logo Badge & Title
                     Row(
-                        modifier = Modifier
-                            .weight(1f, fill = !isHeaderLiquidGlass)
-                            .then(
-                                if (isHeaderLiquidGlass) {
-                                    Modifier
-                                        .padding(end = 8.dp)
-                                        .liquidGlassNav(shape = headerShape, allowOverlayGlass = true)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1035,11 +1001,8 @@ fun AgriHeader(
                     if (!isAttendanceScreen) {
                         // Right Action Buttons
                         Row(
-                            modifier = Modifier.then(
-                                if (isHeaderLiquidGlass) Modifier.hazeGlassContainer(mergeDistance = 10.dp) else Modifier
-                            ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             IconButton(
                                 onClick = onOpenNotifications,
@@ -1048,15 +1011,7 @@ fun AgriHeader(
                                     .testTag("header_notifications_button")
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                        .then(
-                                            if (isHeaderLiquidGlass) {
-                                                Modifier.liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                            } else {
-                                                Modifier
-                                            }
-                                        ),
+                                    modifier = Modifier.size(38.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     BadgedBox(
@@ -1117,17 +1072,7 @@ fun AgriHeader(
                                     .testTag("header_search_button")
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(if (isHeaderLiquidGlass) 40.dp else 38.dp)
-                                        .then(
-                                            if (isHeaderLiquidGlass) {
-                                                Modifier
-                                                    .clip(CircleShape)
-                                                    .liquidGlassNav(shape = CircleShape, allowOverlayGlass = true)
-                                            } else {
-                                                Modifier
-                                            }
-                                        ),
+                                    modifier = Modifier.size(38.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (headerAdaptiveGlassForeground) {
@@ -1172,7 +1117,7 @@ fun AgriHeader(
                                     photoUrl = effectivePhotoUrl,
                                     currentUserEmail = currentUserEmail,
                                     isDark = isDark,
-                                    glassCircle = isHeaderLiquidGlass,
+                                    glassCircle = false,
                                     onClick = {
                                         haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                         menuExpanded = true
