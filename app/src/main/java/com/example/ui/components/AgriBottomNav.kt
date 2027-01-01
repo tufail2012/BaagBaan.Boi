@@ -236,17 +236,19 @@ fun AgriBottomNav(
     motion.stepDp = tabStepPx / density.density
 
     val rowHeightPx = rowSize.height.toFloat()
-    val restSize = androidx.compose.ui.geometry.Size(tabWidthPx, rowHeightPx)
+    val lensOverhangPx = with(density) { 10.dp.toPx() }
+    val pillWidthPx = if (rowSize.width > 0) (tabWidthPx + lensOverhangPx).coerceAtMost(rowSize.width.toFloat()) else 0f
+    val restSize = androidx.compose.ui.geometry.Size(pillWidthPx, rowHeightPx)
     val pillGrowPx = with(density) { PILL_GROW_HEIGHT.toPx() }
     val flatLiftedSize = if (navGlassEnabled) {
         androidx.compose.ui.geometry.Size(
-            width = restSize.width * 1.12f,
+            width = restSize.width + pillGrowPx,
             height = restSize.height + pillGrowPx
         )
     } else {
         androidx.compose.ui.geometry.Size(
-            width = restSize.width * 1.07f,
-            height = restSize.height * 1.07f
+            width = restSize.width * 1.05f,
+            height = restSize.height * 1.05f
         )
     }
     val platterScale = if (skipMotion) 1f else 1f + (PLATTER_BREATHE_SCALE - 1f) * motion.lift.coerceIn(0f, 1f)
@@ -260,8 +262,14 @@ fun AgriBottomNav(
         }
     }
     val pillCenterInRow: (Float) -> androidx.compose.ui.geometry.Offset = { position ->
-        val x = position * tabStepPx + tabWidthPx / 2f
-        androidx.compose.ui.geometry.Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
+        val centerX = position * tabStepPx + tabWidthPx / 2f
+        val visualX = if (isRtl) rowSize.width - centerX else centerX
+        val halfW = pillWidthPx / 2f
+        val minCenter = halfW
+        val maxCenter = (rowSize.width - halfW).coerceAtLeast(halfW)
+        val overshootLimit = if (motion.isDraggingNow) with(density) { 4.dp.toPx() } else 0f
+        val clampedX = visualX.coerceIn(minCenter - overshootLimit, maxCenter + overshootLimit)
+        androidx.compose.ui.geometry.Offset(clampedX, rowHeightPx / 2f)
     }
     val showPill = tabWidthPx > 0f
 

@@ -573,6 +573,13 @@ fun GardenPlanningScreen(
                 val gardenAccent = materialGardenPrimary
 
                 val gardenReducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
+                val gardenDensity = LocalDensity.current
+                var gardenFloatingControlsHeightPx by remember { mutableIntStateOf(0) }
+                val gardenFloatingControlsHeightDp = with(gardenDensity) { gardenFloatingControlsHeightPx.toDp() }
+                val gardenEditingEntryId by viewModel.editingEntryId.collectAsState()
+                val isEditingGardenEntry = gardenEditingEntryId != null
+                val gardenFloatingTopPadding = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp
+
                 // Integrated container without cutout borders
                 Box(
                     modifier = Modifier
@@ -596,9 +603,11 @@ fun GardenPlanningScreen(
                                     onSaved = { viewModel.selectedTabIndex.value = 1 },
                                     customPaletteColor = gardenAccent,
                                     hazeState = effectiveHazeState,
-                                                                        lazyListState = formListState,
+                                    lazyListState = formListState,
                                     showHeader = showHeader,
-                                    themeMode = themeMode
+                                    themeMode = themeMode,
+                                    showFloatingTabs = false,
+                                    externalFloatingControlsHeightDp = gardenFloatingControlsHeightDp
                                 )
                             }
                             else -> {
@@ -618,11 +627,43 @@ fun GardenPlanningScreen(
                                     onOpenVarietyQuantity = onOpenVarietyQuantity,
                                     customPaletteColor = gardenAccent,
                                     hazeState = effectiveHazeState,
-                                                                                                            lazyListState = recordsListState,
-                                    showHeader = showHeader
+                                    lazyListState = recordsListState,
+                                    showHeader = showHeader,
+                                    showFloatingTabs = false,
+                                    externalFloatingControlsHeightDp = gardenFloatingControlsHeightDp
                                 )
                             }
                         }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(10f)
+                            .fillMaxWidth()
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = gardenFloatingTopPadding
+                            )
+                            .onSizeChanged { gardenFloatingControlsHeightPx = it.height }
+                            .then(
+                                if (effectiveHazeState != null && (MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive())) {
+                                    Modifier.hazeSource(state = effectiveHazeState, zIndex = 2f)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                        AgriSegmentedControl(
+                            selectedMode = selectedTabIndex,
+                            onModeSelected = { viewModel.selectedTabIndex.value = it },
+                            hazeState = effectiveHazeState,
+                            newEntryLabel = if (isEditingGardenEntry) "Edit Entry" else "New Entry",
+                            recordsLabel = "Records (${allEntries.size})",
+                            accentColor = gardenAccent,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -753,7 +794,9 @@ fun GardenPlanningFormTab(
     hazeState: HazeState? = null,
     lazyListState: LazyListState = rememberLazyListState(),
     showHeader: Boolean = true,
-    themeMode: com.example.ui.AppThemeMode = com.example.ui.AppThemeMode.SYSTEM
+    themeMode: com.example.ui.AppThemeMode = com.example.ui.AppThemeMode.SYSTEM,
+    showFloatingTabs: Boolean = true,
+    externalFloatingControlsHeightDp: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
@@ -1176,7 +1219,7 @@ fun GardenPlanningFormTab(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 10.dp,
+                        top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + maxOf(floatingControlsHeightDp, externalFloatingControlsHeightDp) + 10.dp,
                         bottom = 116.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2985,6 +3028,7 @@ fun GardenPlanningFormTab(
             }
         }
 
+    if (showFloatingTabs) {
     Column(
         modifier = Modifier
             .align(Alignment.TopCenter)
@@ -3014,6 +3058,7 @@ fun GardenPlanningFormTab(
             accentColor = gardenAccent,
                         modifier = Modifier.fillMaxWidth()
         )
+    }
     }
 }
 
@@ -3176,7 +3221,9 @@ fun GardenPlanningRecordsTab(
     customPaletteColor: Color? = null,
     hazeState: HazeState? = null,
     lazyListState: LazyListState = rememberLazyListState(),
-    showHeader: Boolean = true
+    showHeader: Boolean = true,
+    showFloatingTabs: Boolean = true,
+    externalFloatingControlsHeightDp: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val paletteAccent = customPaletteColor ?: com.example.ui.theme.getSectionAccentColor("Garden Planning", customPaletteColor = customPaletteColor)
     val context = LocalContext.current
@@ -3878,7 +3925,7 @@ fun GardenPlanningRecordsTab(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
-                        top = headerTopPadding + floatingControlsHeightDp,
+                        top = headerTopPadding + maxOf(floatingControlsHeightDp, externalFloatingControlsHeightDp),
                         bottom = if (inSelectionMode) 176.dp else 110.dp
                     )
                 ) {
@@ -4195,6 +4242,7 @@ fun GardenPlanningRecordsTab(
             }
 
             // Floating segmented control sibling OUTSIDE localGardenScrollBackdrop (zero cycle)
+            if (showFloatingTabs) {
             val isEditing = viewModel.editingEntryId.collectAsState().value != null
             Column(
                 modifier = Modifier
@@ -4224,6 +4272,7 @@ fun GardenPlanningRecordsTab(
                     accentColor = paletteAccent,
                                         modifier = Modifier.fillMaxWidth()
                 )
+            }
             }
 
             // Floating Multi-Select Bulk Action Bar (above bottom nav)

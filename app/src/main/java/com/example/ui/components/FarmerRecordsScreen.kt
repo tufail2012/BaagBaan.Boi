@@ -222,7 +222,9 @@ fun FarmerRecordsScreen(
     pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
-    onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {}
+    onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {},
+    showFloatingTabs: Boolean = true,
+    externalFloatingControlsHeightDp: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val rawHazeState = hazeState ?: LocalAppGlassHazeState.current
     val effectiveHazeState = rawHazeState
@@ -739,7 +741,7 @@ fun FarmerRecordsScreen(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
-                        top = headerTopPadding + floatingControlsHeightDp,
+                        top = headerTopPadding + maxOf(floatingControlsHeightDp, externalFloatingControlsHeightDp),
                         bottom = if (inSelectionMode) 168.dp else 110.dp
                     )
                 ) {
@@ -1129,6 +1131,7 @@ fun FarmerRecordsScreen(
                 }
             }
 
+            if (showFloatingTabs) {
             val viewMode by viewModel.viewMode.collectAsState()
             val isEditing = viewModel.editingRecordId.collectAsState().value != null
             Column(
@@ -1176,6 +1179,7 @@ fun FarmerRecordsScreen(
                                                 modifier = Modifier.fillMaxWidth()
                     )
                 }
+            }
             }
 
             // Publish Multi-Select Action Bar to the shared BottomBarMorphHost (morphing AgriBottomNav in-place)

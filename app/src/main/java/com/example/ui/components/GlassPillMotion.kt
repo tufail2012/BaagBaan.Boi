@@ -280,8 +280,8 @@ class GlassPillMotion(
             targetSquashY = 1.0
         } else {
             val vFactor = tanh(abs(smoothVel) * 0.45)
-            targetSquashX = 1.0 + 0.14 * vFactor
-            targetSquashY = 1.0 - 0.09 * vFactor
+            targetSquashX = 1.0 + 0.045 * vFactor
+            targetSquashY = 1.0 - 0.03 * vFactor
         }
         stepLift(squashXPos, squashXVel, targetSquashX, dt, SQUASH_STIFFNESS, SQUASH_DAMPING).let {
             squashXPos = it.first; squashXVel = it.second
@@ -339,21 +339,21 @@ class GlassPillMotion(
     }
 
     private companion object {
-        // UIKit-measured iOS 26 travel spring: dampingRatio = 0.68, stiffness = 380
-        const val TRAVEL_STIFFNESS = 380.0
-        val TRAVEL_DAMPING = 2.0 * 0.68 * sqrt(TRAVEL_STIFFNESS)
+        // Travel spring: dampingRatio = 0.74, stiffness = 520
+        const val TRAVEL_STIFFNESS = 520.0
+        val TRAVEL_DAMPING = 2.0 * 0.74 * sqrt(TRAVEL_STIFFNESS)
 
-        // Crisp lift-up spring for immediate finger response
-        const val LIFT_UP_STIFFNESS = 680.0
-        val LIFT_UP_DAMPING = 2.0 * 0.78 * sqrt(LIFT_UP_STIFFNESS)
+        // Crisp lift-up spring for immediate finger response: dampingRatio = 0.88, stiffness = 1200
+        const val LIFT_UP_STIFFNESS = 1200.0
+        val LIFT_UP_DAMPING = 2.0 * 0.88 * sqrt(LIFT_UP_STIFFNESS)
 
-        // Smooth elastic release settle spring: dampingRatio = 0.58, stiffness = 340
-        const val LIFT_SETTLE_STIFFNESS = 340.0
-        val LIFT_SETTLE_DAMPING = 2.0 * 0.58 * sqrt(LIFT_SETTLE_STIFFNESS)
+        // Smooth release settle spring: dampingRatio = 0.52, stiffness = 338.56
+        const val LIFT_SETTLE_STIFFNESS = 338.56
+        val LIFT_SETTLE_DAMPING = 2.0 * 0.52 * sqrt(LIFT_SETTLE_STIFFNESS)
 
         // Damped spring rebound for velocity squash/stretch returning to (1f, 1f)
-        const val SQUASH_STIFFNESS = 420.0
-        val SQUASH_DAMPING = 2.0 * 0.60 * sqrt(SQUASH_STIFFNESS)
+        const val SQUASH_STIFFNESS = 560.0
+        val SQUASH_DAMPING = 2.0 * 0.72 * sqrt(SQUASH_STIFFNESS)
 
         const val HANDOVER_START = 0.86
         const val HANDOVER_TAU = 0.045

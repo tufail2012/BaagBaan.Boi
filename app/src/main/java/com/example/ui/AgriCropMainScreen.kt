@@ -67,6 +67,7 @@ import kotlin.math.absoluteValue
 import com.example.ui.components.AgriBottomNav
 import com.example.ui.components.AgriHeader
 import com.example.ui.components.BottomEdgeProgressiveScrim
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -81,6 +82,9 @@ import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.GlobalSearchResultsScreen
 import com.example.ui.components.PruningSubTabs
 import com.example.ui.components.RootstockSubTabs
+import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import com.example.ui.theme.AgriRedPrimary
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getSectionAccentColor
@@ -1293,30 +1297,118 @@ fun AgriCropMainScreen(
                                                             modifier = Modifier.fillMaxSize()
                                                         )
                                                     } else {
-                                                        AnimatedContent(
-                                                            targetState = viewMode,
-                                                            transitionSpec = {
-                                                                val direction = if (targetState > initialState) 1 else -1
-                                                                IosMotion.segmentedGlide(pagerReducedMotion, direction)
-                                                            },
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            label = "FormRecordsSwitch"
-                                                        ) { activeMode ->
-                                                            when (activeMode) {
-                                                                0 -> FarmerFormScreen(
-                                                                    viewModel = viewModel,
-                                                                    pageCategory = tabCategory,
-                                                                    hazeState = hazeState,
-                                                                    lazyListState = formListState
-                                                                )
-                                                                else -> {
-                                                                    com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
-                                                                    FarmerRecordsScreen(
+                                                        val density = LocalDensity.current
+                                                        var pageFloatingControlsHeightPx by remember { mutableIntStateOf(0) }
+                                                        val pageFloatingControlsHeightDp = with(density) { pageFloatingControlsHeightPx.toDp() }
+                                                        val editingRecordId by viewModel.editingRecordId.collectAsState()
+                                                        val isEditingCurrentRecord = editingRecordId != null
+                                                        val allCropRecords by viewModel.allRecords.collectAsState(initial = emptyList())
+                                                        val pageRecordsCount = remember(
+                                                            allCropRecords,
+                                                            tabCategory,
+                                                            selectedPruningSubTab,
+                                                            selectedRootstockSubTab,
+                                                            selectedGenevaOption
+                                                        ) {
+                                                            allCropRecords.count { record ->
+                                                                if (!record.serviceType.equals(tabCategory, ignoreCase = true)) return@count false
+                                                                when {
+                                                                    tabCategory.equals("Pruning", ignoreCase = true) ->
+                                                                        record.plantVariety.equals(selectedPruningSubTab, ignoreCase = true)
+                                                                    tabCategory.equals("Rootstocks", ignoreCase = true) -> {
+                                                                        val genevaOption = selectedGenevaOption
+                                                                        if (selectedRootstockSubTab.startsWith("Geneva") && genevaOption != null) {
+                                                                            record.rootstock.contains(genevaOption, ignoreCase = true)
+                                                                        } else {
+                                                                            record.rootstock.contains(selectedRootstockSubTab, ignoreCase = true)
+                                                                        }
+                                                                    }
+                                                                    else -> true
+                                                                }
+                                                            }
+                                                        }
+                                                        val pageAccentColor = sectionAccentColor
+
+                                                        Box(modifier = Modifier.fillMaxSize()) {
+                                                            AnimatedContent(
+                                                                targetState = viewMode,
+                                                                transitionSpec = {
+                                                                    val direction = if (targetState > initialState) 1 else -1
+                                                                    IosMotion.segmentedGlide(pagerReducedMotion, direction)
+                                                                },
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                label = "FormRecordsSwitch"
+                                                            ) { activeMode ->
+                                                                when (activeMode) {
+                                                                    0 -> FarmerFormScreen(
                                                                         viewModel = viewModel,
                                                                         pageCategory = tabCategory,
                                                                         hazeState = hazeState,
-                                                                        listState = recordsListState,
-                                                                        onOpenVarietyQuantity = onOpenVarietyQuantity
+                                                                        lazyListState = formListState,
+                                                                        showFloatingTabs = false,
+                                                                        externalFloatingControlsHeightDp = pageFloatingControlsHeightDp
+                                                                    )
+                                                                    else -> {
+                                                                        com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
+                                                                        FarmerRecordsScreen(
+                                                                            viewModel = viewModel,
+                                                                            pageCategory = tabCategory,
+                                                                            hazeState = hazeState,
+                                                                            listState = recordsListState,
+                                                                            onOpenVarietyQuantity = onOpenVarietyQuantity,
+                                                                            showFloatingTabs = false,
+                                                                            externalFloatingControlsHeightDp = pageFloatingControlsHeightDp
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            Column(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopCenter)
+                                                                    .fillMaxWidth()
+                                                                    .padding(
+                                                                        start = 16.dp,
+                                                                        end = 16.dp,
+                                                                        top = rememberScrollUnderHeaderTopPadding()
+                                                                    )
+                                                                    .onSizeChanged { pageFloatingControlsHeightPx = it.height }
+                                                                    .then(
+                                                                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                                                            Modifier.hazeSource(state = hazeState, zIndex = 2f)
+                                                                        } else {
+                                                                            Modifier
+                                                                        }
+                                                                    ),
+                                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                            ) {
+                                                                AgriSegmentedControl(
+                                                                    selectedMode = viewMode,
+                                                                    onModeSelected = { viewModel.setViewMode(it) },
+                                                                    hazeState = hazeState,
+                                                                    newEntryLabel = if (isEditingCurrentRecord) "Edit Entry" else "New Entry",
+                                                                    recordsLabel = "Records ($pageRecordsCount)",
+                                                                    accentColor = pageAccentColor,
+                                                                    modifier = Modifier.fillMaxWidth()
+                                                                )
+                                                                if (tabCategory.equals("Pruning", ignoreCase = true)) {
+                                                                    PruningSubTabs(
+                                                                        selectedSubTab = selectedPruningSubTab,
+                                                                        onSelectSubTab = { viewModel.selectPruningSubTab(it) },
+                                                                        accentColor = pageAccentColor,
+                                                                        hazeState = hazeState,
+                                                                        modifier = Modifier.fillMaxWidth()
+                                                                    )
+                                                                } else if (tabCategory.equals("Rootstocks", ignoreCase = true)) {
+                                                                    RootstockSubTabs(
+                                                                        selectedSubTab = selectedRootstockSubTab,
+                                                                        selectedGenevaOption = selectedGenevaOption,
+                                                                        onSelectSubTab = { subTab, genevaOpt ->
+                                                                            viewModel.selectRootstockSubTab(subTab, genevaOpt)
+                                                                        },
+                                                                        accentColor = pageAccentColor,
+                                                                        hazeState = hazeState,
+                                                                        modifier = Modifier.fillMaxWidth()
                                                                     )
                                                                 }
                                                             }

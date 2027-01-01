@@ -30,7 +30,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.roundToInt
 
 /** How much taller than the bar the pill stands while it is lifted. */
-internal val PILL_GROW_HEIGHT = 9.dp
+internal val PILL_GROW_HEIGHT = 6.dp
 
 /**
  * Places a pill-sized child centred on [center] at [size], inside a parent it

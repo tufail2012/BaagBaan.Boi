@@ -254,7 +254,9 @@ fun FarmerFormScreen(
     modifier: Modifier = Modifier,
     pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    lazyListState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    lazyListState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    showFloatingTabs: Boolean = true,
+    externalFloatingControlsHeightDp: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
@@ -1242,7 +1244,7 @@ fun FarmerFormScreen(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 10.dp,
+                            top = rememberScrollUnderHeaderTopPadding() + maxOf(floatingControlsHeightDp, externalFloatingControlsHeightDp) + 10.dp,
                             bottom = 116.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3786,6 +3788,7 @@ fun FarmerFormScreen(
             }
             }
 
+    if (showFloatingTabs) {
     Column(
         modifier = Modifier
             .align(Alignment.TopCenter)
@@ -3839,6 +3842,7 @@ fun FarmerFormScreen(
                                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
     }
 }
 

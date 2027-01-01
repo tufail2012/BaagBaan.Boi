@@ -162,14 +162,15 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(false)
 
         // Rapid-crash loop detector: trigger Safe Mode (Pure Flat, zero backdrop/RenderEffect
-        // overhead) immediately after an abnormal exit or interrupted launch (<6s).
+        // overhead) immediately after an abnormal exit or repeated interrupted launches (<6s).
+        val isConfigRecreation = savedInstanceState != null
         val safetyPrefs = applicationContext.getSharedPreferences("startup_safety_prefs", android.content.Context.MODE_PRIVATE)
         val previousQuickCrashes = safetyPrefs.getInt("consecutive_quick_crashes", 0)
-        if (capturedAbnormalExit || previousQuickCrashes >= 1) {
+        if (capturedAbnormalExit || (!isConfigRecreation && previousQuickCrashes >= 2)) {
             runCatching {
                 com.example.ui.theme.LiquidGlassPreference.setEnabled(applicationContext, false)
             }
-            if (!capturedAbnormalExit && previousQuickCrashes >= 1) {
+            if (!capturedAbnormalExit && !isConfigRecreation && previousQuickCrashes >= 2) {
                 runCatching {
                     val existing = com.example.util.CrashReporter.readCrashLog(this)
                     if (existing.isNullOrBlank()) {
@@ -196,7 +197,7 @@ class MainActivity : FragmentActivity() {
             safetyPrefs.edit()
                 .putInt("consecutive_quick_crashes", 0)
                 .apply()
-        } else {
+        } else if (!isConfigRecreation) {
             safetyPrefs.edit()
                 .putInt("consecutive_quick_crashes", previousQuickCrashes + 1)
                 .apply()
@@ -511,6 +512,17 @@ class MainActivity : FragmentActivity() {
         if (hasFocus) {
             com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
         }
+    }
+
+    override fun onDestroy() {
+        if (isChangingConfigurations) {
+            applicationContext
+                .getSharedPreferences("startup_safety_prefs", android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putInt("consecutive_quick_crashes", 0)
+                .commit()
+        }
+        super.onDestroy()
     }
 }
 

@@ -96,7 +96,7 @@
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:hardwareAccelerated="true"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|fontScale|smallestScreenSize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|fontScale|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.MyApplication">
             <!-- Deep link intent filter for receipt QR code scanning -->
