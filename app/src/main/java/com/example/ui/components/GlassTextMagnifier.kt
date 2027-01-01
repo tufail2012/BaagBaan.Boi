@@ -49,8 +49,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
@@ -309,15 +310,25 @@ fun GlassTextMagnifierOverlay(
                     ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.16f)
                 )
         ) {
+            val hazeState = LocalAppGlassHazeState.current
             if (enabled &&
                 isGlassSupported() &&
+                hazeState != null &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 animAlpha.value > 0.85f
             ) {
+                val loupeGlassStyle = remember(loupeShape) {
+                    HazeGlassStyle.clear.then {
+                        shape(loupeShape)
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .glassEffect(WexpaGlass.Clear, loupeShape)
+                        .hazeGlass(
+                            input = HazeInput.Sources(hazeState),
+                            style = loupeGlassStyle
+                        )
                         .border(0.85.dp, rimBrush, loupeShape)
                 )
             } else {

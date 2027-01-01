@@ -48,9 +48,10 @@ import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurCard
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -165,8 +166,8 @@ fun MessagePreviewComponent(
                         .liquidGlassNav(shape = cardShape)
                         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, cardShape)
                     hazeState != null -> Modifier
-                        .hazeEffect(
-                            state = hazeState,
+                        .hazeBlur(
+                            input = HazeInput.Sources(hazeState),
                             style = HazeMaterials.ultraThin(
                                 if (isDark) Color(0xFF1C1D22) else Color(0xFFF8F9FA)
                             )

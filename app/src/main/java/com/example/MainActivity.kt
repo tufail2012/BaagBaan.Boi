@@ -13,7 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
-import com.wexpa.liquidglass.LiquidGlassTheme
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -319,10 +320,13 @@ class MainActivity : FragmentActivity() {
                         animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
                         label = "SheetPushBackProgress"
                     )
-                    val useShayannGlassHost = com.example.ui.theme.isRealGlassActive()
+                    val realGlassActive = com.example.ui.theme.isRealGlassActive()
+                    val attachRootHazeSource = realGlassActive || com.example.ui.theme.MaterialLookPreference.enabled
+                    val rootHazeState = rememberHazeState()
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
-                        com.example.ui.components.LocalInWindowGlassHostAvailable provides useShayannGlassHost,
+                        com.example.ui.components.LocalInWindowGlassHostAvailable provides realGlassActive,
+                        com.example.ui.components.LocalAppGlassHazeState provides (if (realGlassActive) rootHazeState else null),
                         com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController,
                         com.example.ui.components.LocalSheetPushBackState provides sheetPushBackState
                     ) {
@@ -346,6 +350,13 @@ class MainActivity : FragmentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .then(
+                                            if (attachRootHazeSource) {
+                                                Modifier.hazeSource(state = rootHazeState)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .then(
                                             if (pushBackProgress > 0.005f) {
                                                 Modifier.graphicsLayer {
@@ -409,26 +420,7 @@ class MainActivity : FragmentActivity() {
                             }
                             }
                         }
-                        if (useShayannGlassHost) {
-                            val glassConfig = com.example.ui.theme.LiquidGlassSettings.resolveConfig(
-                                isDark = effectiveIsDark
-                            )
-                            LiquidGlassTheme(
-                                dark = effectiveIsDark,
-                                background = rootBgColor,
-                                renderScale = 0.72f,
-                                reduceTransparency = if (glassConfig.glassClarity < 0f) {
-                                    (-glassConfig.glassClarity).coerceIn(0f, 1f) * 0.35f
-                                } else {
-                                    0f
-                                },
-                                increaseContrast = 0f
-                            ) {
-                                rootHostContent()
-                            }
-                        } else {
-                            rootHostContent()
-                        }
+                        rootHostContent()
                     }
                 }
             }

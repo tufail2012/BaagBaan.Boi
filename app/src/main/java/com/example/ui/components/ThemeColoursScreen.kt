@@ -193,8 +193,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Size
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
+import androidx.compose.foundation.shape.CornerBasedShape
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -2235,15 +2238,36 @@ internal fun WheelActiveOpticalLens(
     if (lensProgress <= 0.01f) return
 
     val darkSurface = isDark || isAmoled
+    val hazeState = LocalAppGlassHazeState.current
     val realGlassLens = glassActive &&
         com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
-        LocalInWindowGlassHostAvailable.current
+        hazeState != null
     val lensTint = Color.White.copy(alpha = 0.06f * lensProgress)
     val rimColor = if (realGlassLens) {
         Color.White.copy(alpha = (if (darkSurface) 0.28f else 0.72f) * lensProgress)
     } else {
         (accentBorderColor ?: Color.White).copy(alpha = 0.48f * lensProgress)
+    }
+    val applyCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0
+    val lensGlassStyle = remember(shape, applyCustomTint, lensTint) {
+        HazeGlassStyle.clear.then {
+            when (val targetShape = shape) {
+                is RoundedCornerShape -> this.shape(targetShape)
+                is ContinuousRoundedCornerShape -> this.shape(targetShape)
+                is CornerBasedShape -> this.shape(
+                    RoundedCornerShape(
+                        targetShape.topStart,
+                        targetShape.topEnd,
+                        targetShape.bottomEnd,
+                        targetShape.bottomStart
+                    )
+                )
+            }
+            if (applyCustomTint) {
+                tint(lensTint)
+            }
+        }
     }
 
     Box(
@@ -2253,7 +2277,7 @@ internal fun WheelActiveOpticalLens(
                 scaleY = 1f + 0.035f * lensProgress
             }
             .then(
-                if (realGlassLens) {
+                if (realGlassLens && hazeState != null) {
                     Modifier
                         .shadow(
                             elevation = (10f * lensProgress).dp,
@@ -2262,13 +2286,9 @@ internal fun WheelActiveOpticalLens(
                             ambientColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress),
                             spotColor = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
                         )
-                        .glassEffect(
-                            if (com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0) {
-                                WexpaGlass.Clear.tint(lensTint)
-                            } else {
-                                WexpaGlass.Clear
-                            },
-                            shape
+                        .hazeGlass(
+                            input = HazeInput.Sources(hazeState),
+                            style = lensGlassStyle
                         )
                 } else {
                     Modifier

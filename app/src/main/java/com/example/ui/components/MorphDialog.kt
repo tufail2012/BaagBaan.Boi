@@ -380,7 +380,7 @@ fun isMorphDialogGlassActive(): Boolean {
 /**
  * Shared 3-tier Liquid Glass surface modifier for all custom [MorphDialog] cards
  * and migrated overlays:
- * - Tier 1 (in-window live glass): uses the root `LiquidGlassTheme` host via [navLiquidGlass].
+ * - Tier 1 (in-window live glass): uses the root Haze source host via [navLiquidGlass].
  * - Tier 2 (separate dialog window / no host): frosted fill + specular sheen + rim border.
  * - Tier 3 (Material 3 Expressive / Pure Flat / glass disabled): clean solid surface + subtle border.
  *

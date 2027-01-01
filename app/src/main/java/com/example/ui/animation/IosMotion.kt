@@ -69,6 +69,20 @@ object IosMotion {
         stiffness = EnterStiffness
     )
 
+    const val GlassPressDampingRatio: Float = 1.0f
+    const val GlassPressStiffness: Float = 14400f // omega = 120f, zeta = 1.0f (instant critically-damped press)
+    val GlassPressSpring = spring<Float>(
+        dampingRatio = GlassPressDampingRatio,
+        stiffness = GlassPressStiffness
+    )
+
+    const val GlassReleaseDampingRatio: Float = 0.52f
+    const val GlassReleaseStiffness: Float = 338.56f // omega = 18.4f, zeta = 0.52f (soft elastic rebound)
+    val GlassReleaseSpring = spring<Float>(
+        dampingRatio = GlassReleaseDampingRatio,
+        stiffness = GlassReleaseStiffness
+    )
+
     val ScreenTransitionEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     const val ScreenTransitionDurationMillis: Int = 350
 

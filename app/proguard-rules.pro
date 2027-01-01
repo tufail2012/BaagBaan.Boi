@@ -47,8 +47,6 @@
 -dontwarn coil.**
 -keep class coil.** { *; }
 
-# LiquidGlass AGSL shaders and runtime classes
--keep class com.wexpa.liquidglass.** { *; }
 
 # OkHttp & Coroutines
 -dontwarn okhttp3.**

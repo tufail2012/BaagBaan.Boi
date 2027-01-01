@@ -73,10 +73,11 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.roundToInt
 
 data class SegmentedTabEntry(
@@ -222,7 +223,7 @@ fun LiquidGlassSegmentedSwitcher(
  *
  * - Outer unclipped Box lets the lifted GlassSelectionPill stretch/bounce slightly past track edges.
  * - Inner clipped capsule track obeys all 3 modes:
- *   1. Liquid Glass (NAV_AND_HEADER enabled) rendering via com.wexpa.liquidglass.
+ *   1. Liquid Glass (NAV_AND_HEADER enabled) rendering via Haze 2.2.0 hazeGlass.
  *   2. Material 3 Soft Blur via material3SoftBlurSurface.
  *   3. Pure Flat solid opaque (#141416 AMOLED / surfaceContainerHigh) + hairline border.
  * - Sibling [tabRow] backdrop records the label row so GlassSelectionPill optically refracts
@@ -628,15 +629,15 @@ fun Modifier.bubblyGlassCapsuleIndicator(
             run {
                 val effectiveHaze = hazeState ?: LocalAppGlassHazeState.current
                 if (effectiveHaze != null) {
-                    Modifier.hazeEffect(
-                        state = effectiveHaze,
-                        style = HazeStyle(
-                            blurRadius = 14.dp,
-                            tints = listOf(
-                                HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
-                            ),
-                            backgroundColor = Color.Transparent
-                        )
+                    Modifier.hazeBlur(
+                        input = HazeInput.Sources(effectiveHaze),
+                        style = HazeBlurStyle {
+                            backgroundColor(Color.Transparent)
+                            blurRadius(14.dp)
+                            colorEffects(
+                                listOf(HazeColorEffect.tint(accentColor.copy(alpha = if (isDark) 0.08f else 0.05f)))
+                            )
+                        }
                     )
                 } else {
                     logMissingHazeSource("bubblyGlassCapsuleIndicator")

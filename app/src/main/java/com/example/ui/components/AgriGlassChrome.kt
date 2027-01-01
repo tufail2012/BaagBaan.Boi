@@ -28,13 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
 /**
  * CompositionLocal providing HazeState across all frosted liquid glass surfaces throughout the app.
@@ -118,18 +118,15 @@ fun Modifier.frostedLiquidGlassSurface(
     }
 
     val hazeStyle = remember(isDark, isAmoled) {
-        HazeStyle(
-            backgroundColor = Color.Transparent,
-            blurRadius = 24.dp,
-            tints = listOf(
-                HazeTint(
-                    color = if (isAmoled) Color.Black.copy(alpha = 0.10f)
-                    else if (isDark) Color(0xFF14121B).copy(alpha = 0.12f)
-                    else Color.White.copy(alpha = 0.06f)
-                )
-            ),
-            noiseFactor = 0f
-        )
+        val tintColor = if (isAmoled) Color.Black.copy(alpha = 0.10f)
+            else if (isDark) Color(0xFF14121B).copy(alpha = 0.12f)
+            else Color.White.copy(alpha = 0.06f)
+        HazeBlurStyle {
+            backgroundColor(Color.Transparent)
+            blurRadius(24.dp)
+            colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+            noiseFactor(0f)
+        }
     }
 
     val bgBrush = remember(isDark, isAmoled) {
@@ -171,7 +168,7 @@ fun Modifier.frostedLiquidGlassSurface(
         .clip(shape)
         .then(
             if (effectiveHazeState != null) {
-                Modifier.hazeEffect(state = effectiveHazeState, style = hazeStyle)
+                Modifier.hazeBlur(input = HazeInput.Sources(effectiveHazeState), style = hazeStyle)
             } else {
                 Modifier
             }
@@ -301,17 +298,14 @@ fun Modifier.frostedGlassChrome(
         .clip(shape)
         .then(
             if (hazeState != null) {
-                val hazeStyle = HazeStyle(
-                    backgroundColor = Color.Transparent,
-                    blurRadius = 12.dp,
-                    tints = listOf(
-                        HazeTint(
-                            color = accentColor.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.12f else 0.08f)
-                        )
-                    ),
-                    noiseFactor = 0f
-                )
-                Modifier.hazeEffect(state = hazeState, style = hazeStyle)
+                val tintColor = accentColor.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.12f else 0.08f)
+                val hazeStyle = HazeBlurStyle {
+                    backgroundColor(Color.Transparent)
+                    blurRadius(12.dp)
+                    colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+                    noiseFactor(0f)
+                }
+                Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = hazeStyle)
             } else {
                 Modifier
             }
@@ -347,7 +341,6 @@ private val GLASS_SECTION_HEADER_SHAPE = RoundedCornerShape(percent = 50)
  * blur where the device/backdrop supports it, falling back to Haze
  * HazeMaterials.regular with a glassEdge rim otherwise.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlassSectionHeaderLabel(
     text: String,
@@ -372,7 +365,7 @@ fun GlassSectionHeaderLabel(
                 } else if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                     if (hazeState != null) {
                         Modifier
-                            .hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
+                            .hazeBlur(input = HazeInput.Sources(hazeState), style = HazeMaterials.regular(container))
                             .glassEdge(GLASS_SECTION_HEADER_SHAPE)
                     } else {
                         logMissingHazeSource("GlassSectionHeaderLabel")
@@ -386,7 +379,7 @@ fun GlassSectionHeaderLabel(
     )
 }
 
-/** No-op placeholder kept for scroll containers; `com.wexpa.liquidglass` uses the root host. */
+/** No-op placeholder kept for scroll containers; Haze 2.2.0 uses the root hazeSource host. */
 @Composable
 fun Modifier.scrollGlassSource(): Modifier = this
 

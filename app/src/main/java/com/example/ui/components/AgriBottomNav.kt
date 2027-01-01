@@ -70,12 +70,11 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NavIndicatorStyle
-import com.wexpa.liquidglass.GlassTabBar
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -114,7 +113,6 @@ private val navBarInsets: WindowInsets
  * Motion physics live in [GlassPillMotion]. A page swipe on [pagerState] feeds
  * the same physics as a direct drag on the bar.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AgriBottomNav(
     selectedCategory: String,
@@ -175,98 +173,9 @@ fun AgriBottomNav(
     val showLabels = true
     val indicatorStyle = DisplayPreferences.navIndicatorStyle
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
-    val useGlass = navGlassEnabled &&
-        isGlassSupported() &&
-        LocalInWindowGlassHostAvailable.current
     val selectedTabColor = resolvedAccent
     val selectedLabelColor = resolvedAccent
     val unselectedColor = if (isDark || isAmoled) Color.White else Color.Black
-
-    if (useGlass) {
-        val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
-        GlassTabBar(
-            itemCount = navItems.size,
-            selectedIndex = selectedIndex,
-            onSelected = { idx ->
-                val safeIdx = idx.coerceIn(0, navItems.lastIndex)
-                if (safeIdx != currentSelectedIndex) {
-                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                }
-                onCategorySelected(navItems[safeIdx].serviceCategory)
-            },
-            motionEnabled = !skipMotion,
-            modifier = modifier
-                .windowInsetsPadding(navBarInsets)
-                .padding(horizontal = BAR_GUTTER)
-                .padding(bottom = 2.dp)
-                .fillMaxWidth()
-                .shadow(15.dp, pillShape, clip = false)
-        ) { index, isSelected ->
-            val item = navItems[index]
-            val itemTint = if (isSelected) selectedTabColor else unselectedColor
-            val iconVector = if (isSelected) item.selectedIcon else item.icon
-            val labelStyle = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
-                fontWeight = com.example.ui.theme.boostTextWeight(
-                    if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    navVis
-                ),
-                letterSpacing = (-0.3).sp
-            )
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .testTag(item.testTag)
-                    .padding(vertical = 4.dp)
-            ) {
-                if (config.adaptiveContrast) {
-                    GlassForeground(icon = true) { readable ->
-                        Icon(
-                            imageVector = iconVector,
-                            contentDescription = item.title,
-                            tint = if (isSelected) selectedTabColor else readable(unselectedColor),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                } else {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = item.title,
-                        tint = itemTint,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                if (showLabels) {
-                    if (config.adaptiveContrast) {
-                        GlassForeground { readable ->
-                            Text(
-                                text = item.title,
-                                style = labelStyle,
-                                color = if (isSelected) selectedLabelColor else readable(unselectedColor),
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = item.title,
-                            style = labelStyle,
-                            color = itemTint,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
-                        )
-                    }
-                }
-            }
-        }
-        return
-    }
 
     val navAnimSpeed = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(
         com.example.ui.theme.DisplayPreferences.MIN_ANIMATION_SPEED,
@@ -365,16 +274,29 @@ fun AgriBottomNav(
                 .padding(PILL_INSET)
         ) {
             if (indicatorStyle == NavIndicatorStyle.PILL && showPill) {
-                FlatSelectionPill(
-                    color = resolvedAccent,
-                    isGlassMode = false,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .pillPlacement(
-                            center = { pillCenterInRow(motion.position) },
-                            size = { motion.liveSize(restSize, flatLiftedSize) },
-                        ),
-                )
+                if (navGlassEnabled) {
+                    GlassSelectionPill(
+                        motion = motion,
+                        fillColor = resolvedAccent,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, flatLiftedSize) },
+                            ),
+                    )
+                } else {
+                    FlatSelectionPill(
+                        color = resolvedAccent,
+                        isGlassMode = false,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, flatLiftedSize) },
+                            ),
+                    )
+                }
             }
 
             NavTabRow(
@@ -458,7 +380,6 @@ fun AgriBottomNav(
  * Real Liquid Glass via navLiquidGlass, and HazeMaterials fallback). Kept 100% identical to the
  * original Classic Floating Pill surface tokens and alphas so all 3 nav bar styles match seamlessly.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun rememberNavBarContainerModifier(
     pillShape: RoundedCornerShape,
@@ -477,23 +398,21 @@ private fun rememberNavBarContainerModifier(
                 alpha = if (isDark) 0.35f else 0.45f
             )
             if (supportsBlur) {
+                val navBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                    alpha = if (isDark) 0.68f else 0.76f
+                )
+                val navTintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                    alpha = if (isDark) 0.58f else 0.65f
+                )
                 Modifier
-                    .hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha = if (isDark) 0.68f else 0.76f
-                            ),
-                            blurRadius = 20.dp,
-                            tints = listOf(
-                                HazeTint(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark) 0.58f else 0.65f
-                                    )
-                                )
-                            ),
-                            noiseFactor = 0.02f
-                        )
+                    .hazeBlur(
+                        input = HazeInput.Sources(hazeState),
+                        style = HazeBlurStyle {
+                            backgroundColor(navBgColor)
+                            blurRadius(20.dp)
+                            colorEffects(listOf(HazeColorEffect.tint(navTintColor)))
+                            noiseFactor(0.02f)
+                        }
                     )
                     .border(0.75.dp, navBorderColor, pillShape)
             } else {
@@ -506,6 +425,11 @@ private fun rememberNavBarContainerModifier(
                     )
                     .border(0.75.dp, navBorderColor, pillShape)
             }
+        } else if (navGlassEnabled) {
+            Modifier.liquidGlassNav(
+                shape = pillShape,
+                allowOverlayGlass = true
+            )
         } else {
             val flatNavBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
             val flatNavBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -591,19 +515,19 @@ private fun NavTabRow(
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
                             fontWeight = com.example.ui.theme.boostTextWeight(
                                 if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
                                 navVis
                             ),
-                            letterSpacing = (-0.2).sp
+                            letterSpacing = (-0.3).sp
                         ),
                         color = labelTint,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
                     )
                 }
                 if (indicatorStyle == NavIndicatorStyle.DOT) {

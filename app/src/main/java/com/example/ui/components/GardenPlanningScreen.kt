@@ -1,12 +1,13 @@
 package com.example.ui.components
 
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import com.example.ui.theme.expressivePressMorph
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onSizeChanged
@@ -674,7 +675,7 @@ private fun Modifier.formLiquidGlassContainer(
         .then(
             if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                 if (hazeState != null) {
-                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
+                    Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = HazeMaterials.regular(container))
                 } else {
                     logMissingHazeSource("GardenPlanning.formLiquidGlassContainer")
                     Modifier.background(
@@ -7685,14 +7686,16 @@ fun GardenBookingRecordDetailDialog(
                                 else -> Modifier
                                     .then(
                                         if (com.example.ui.theme.isRealGlassActive()) {
-                                            Modifier.hazeEffect(
-                                                state = detailHazeState,
-                                                style = HazeStyle(
-                                                    backgroundColor = Color.Transparent,
-                                                    blurRadius = 20.dp,
-                                                    tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
-                                                    noiseFactor = 0.04f
-                                                )
+                                            Modifier.hazeBlur(
+                                                input = HazeInput.Sources(detailHazeState),
+                                                style = HazeBlurStyle {
+                                                    backgroundColor(Color.Transparent)
+                                                    blurRadius(20.dp)
+                                                    colorEffects(
+                                                        listOf(HazeColorEffect.tint(receiptBaseColor.copy(alpha = 0.25f)))
+                                                    )
+                                                    noiseFactor(0.04f)
+                                                }
                                             )
                                         } else {
                                             Modifier

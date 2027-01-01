@@ -52,8 +52,10 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -222,6 +224,13 @@ fun GlassToggle(
             if (useGlassThumb) {
                 val p = pressAmount.coerceIn(0f, 1f)
                 val showLiquidLens = p > 0.05f
+                val hazeState = LocalAppGlassHazeState.current
+                val thumbShape = remember { RoundedCornerShape(percent = 50) }
+                val thumbGlassStyle = remember(thumbShape) {
+                    HazeGlassStyle.clear.then {
+                        shape(thumbShape)
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
@@ -230,18 +239,21 @@ fun GlassToggle(
                             scaleX = 1f + 0.16f * p
                             scaleY = 1f + 0.12f * p
                         }
-                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .shadow(elevation = 4.dp, shape = thumbShape)
                         .then(
-                            if (showLiquidLens) {
+                            if (showLiquidLens && hazeState != null) {
                                 Modifier
-                                    .glassEffect(WexpaGlass.Clear, CircleShape)
+                                    .hazeGlass(
+                                        input = HazeInput.Sources(hazeState),
+                                        style = thumbGlassStyle
+                                    )
                                     .border(
                                         width = 0.5.dp,
                                         color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),
-                                        shape = CircleShape
+                                        shape = thumbShape
                                     )
                             } else {
-                                Modifier.background(color = Color.White, shape = CircleShape)
+                                Modifier.background(color = Color.White, shape = thumbShape)
                             }
                         ),
                 )

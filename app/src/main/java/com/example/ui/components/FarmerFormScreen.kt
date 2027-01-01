@@ -8,8 +8,9 @@ import com.example.ui.animation.waterDropRipple
 import com.example.ui.theme.expressivePressMorph
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CornerBasedShape
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
 import android.content.Context
 import androidx.compose.material3.LocalTextStyle
@@ -5311,7 +5312,7 @@ private fun Modifier.formLiquidGlassContainer(
         .then(
             if (com.example.ui.theme.isRealGlassActive() && !isGlassSupported()) {
                 if (hazeState != null) {
-                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.regular(container))
+                    Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = HazeMaterials.regular(container))
                 } else {
                     logMissingHazeSource("FarmerFormScreen.formLiquidGlassContainer")
                     Modifier.background(

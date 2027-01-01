@@ -22,12 +22,12 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
  * CompositionLocal providing scroll offset for top header scrim when available.
@@ -55,7 +55,6 @@ private val FADE_RUN = 36.dp
  * - Identical clean blur behavior across both Material 3 Soft Blur and Liquid Glass modes.
  * - Smoothly animates in/out when scrolling begins/stops to avoid abrupt visual pop-in.
  */
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun TopHeaderScrollScrim(
     modifier: Modifier = Modifier,
@@ -107,14 +106,6 @@ fun TopHeaderScrollScrim(
         (isMaterialLook || isLiquidGlass) &&
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
-    val pureBlurStyle = remember {
-        HazeStyle(
-            backgroundColor = Color.Transparent,
-            blurRadius = 18.dp,
-            tints = emptyList(),
-            noiseFactor = 0f
-        )
-    }
 
     // Smooth vertical background-color gradient fade used in Pure Flat / AMOLED / no-Haze modes
     // so there is never a hard edge or horizontal line beneath the compact floating header.
@@ -152,20 +143,24 @@ fun TopHeaderScrollScrim(
             .height(height)
             .then(
                 if (useProgressiveBlur && effectiveHazeState != null && scrimAlpha > 0.001f) {
-                    Modifier.hazeEffect(
-                        state = effectiveHazeState,
-                        style = pureBlurStyle
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.33f)
-
-                        progressive = HazeProgressive.verticalGradient(
-                            easing = EaseOutCubic,
-                            startIntensity = 1f * scrimAlpha,
-                            endIntensity = 0f
+                    val pureBlurStyle = HazeBlurStyle {
+                        backgroundColor(Color.Transparent)
+                        blurRadius(18.dp)
+                        colorEffects(emptyList())
+                        noiseFactor(0f)
+                        progressive(
+                            HazeProgressive.verticalGradient(
+                                easing = EaseOutCubic,
+                                startIntensity = 1f * scrimAlpha,
+                                endIntensity = 0f
+                            )
                         )
-
-                        noiseFactor = 0f
                     }
+                    Modifier.hazeBlur(
+                        input = HazeInput.Sources(effectiveHazeState),
+                        style = pureBlurStyle,
+                        performanceMode = HazePerformanceMode.Fixed(0.33f)
+                    )
                 } else {
                     Modifier
                 }
@@ -190,7 +185,6 @@ fun TopHeaderScrollScrim(
  *   upward to 0% blur with a whisper-soft edge mist (zero harsh dark band).
  * - Pure Flat / AMOLED / no Haze: clean subtle vertical fade matching the page background.
  */
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun BottomEdgeProgressiveScrim(
     hazeState: HazeState?,
@@ -216,12 +210,19 @@ fun BottomEdgeProgressiveScrim(
     }
 
     val pureBottomBlurStyle = remember {
-        HazeStyle(
-            backgroundColor = Color.Transparent,
-            blurRadius = 16.dp,
-            tints = emptyList(),
-            noiseFactor = 0f
-        )
+        HazeBlurStyle {
+            backgroundColor(Color.Transparent)
+            blurRadius(16.dp)
+            colorEffects(emptyList())
+            noiseFactor(0f)
+            progressive(
+                HazeProgressive.verticalGradient(
+                    easing = EaseOutCubic,
+                    startIntensity = 0f,
+                    endIntensity = 0.80f
+                )
+            )
+        }
     }
 
     val mistPeakAlpha = when {
@@ -248,18 +249,11 @@ fun BottomEdgeProgressiveScrim(
             .height(height)
             .then(
                 if (useProgressiveBlur && hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = pureBottomBlurStyle
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.33f)
-                        progressive = HazeProgressive.verticalGradient(
-                            easing = EaseOutCubic,
-                            startIntensity = 0f,
-                            endIntensity = 0.80f
-                        )
-                        noiseFactor = 0f
-                    }
+                    Modifier.hazeBlur(
+                        input = HazeInput.Sources(hazeState),
+                        style = pureBottomBlurStyle,
+                        performanceMode = HazePerformanceMode.Fixed(0.33f)
+                    )
                 } else {
                     Modifier
                 }

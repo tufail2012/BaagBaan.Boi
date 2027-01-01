@@ -1303,7 +1303,7 @@ fun AgriCropMainScreen(
 
                             if (isMainChromeVisible) {
                             // Floating Top Header with Progressive Scrim — composed AFTER scrolling content so
-                            // both Compose draw order and LiquidGlassTheme overlay order always keep it on top.
+                            // both Compose draw order and glass layering order always keep it on top.
                             AgriHeader(
                                 title = displayHeaderTitle,
                                 isScrolling = isHeaderBlurActive,

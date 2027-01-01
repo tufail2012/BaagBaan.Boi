@@ -106,12 +106,12 @@ import com.example.ui.theme.MaterialLookPreference
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -132,7 +132,6 @@ private val ErrorPillBorder = Color(0xFFFCA5A5)
  * Preserves high-contrast dark smoky legibility over bright live camera feeds
  * while respecting Liquid Glass, Material 3 Soft Blur, and Pure Flat modes.
  */
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun Modifier.qrGlassControl(
     shape: CornerBasedShape,
@@ -166,22 +165,22 @@ private fun Modifier.qrGlassControl(
         }
         materialActive && hazeState != null -> {
             val hazeStyle = remember(isError) {
-                HazeStyle(
-                    backgroundColor = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.28f),
-                    blurRadius = 18.dp,
-                    tints = listOf(
-                        HazeTint(
-                            color = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.34f)
-                        )
-                    ),
-                    noiseFactor = 0.025f
-                )
+                val bgColor = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.28f)
+                val tintColor = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.34f)
+                HazeBlurStyle {
+                    backgroundColor(bgColor)
+                    blurRadius(18.dp)
+                    colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+                    noiseFactor(0.025f)
+                }
             }
             this
                 .clip(shape)
-                .hazeEffect(state = hazeState, style = hazeStyle) {
-                    inputScale = HazeInputScale.Fixed(0.5f)
-                }
+                .hazeBlur(
+                    input = HazeInput.Sources(hazeState),
+                    style = hazeStyle,
+                    performanceMode = HazePerformanceMode.Fixed(0.5f)
+                )
                 .border(0.75.dp, if (isError) errorBorder else glassBorder, shape)
         }
         else -> {
@@ -196,7 +195,6 @@ private fun Modifier.qrGlassControl(
     }
 }
 
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun QrScannerDialog(
     onDismissRequest: () -> Unit,
@@ -479,12 +477,12 @@ fun QrScannerDialog(
 
                 // Layer A: Offscreen frosted mask with exact 28.dp rounded-square hole punched via BlendMode.Clear.
                 val outerMaskStyle = remember {
-                    HazeStyle(
-                        backgroundColor = GlassScrimDark.copy(alpha = 0.24f),
-                        blurRadius = 18.dp,
-                        tints = listOf(HazeTint(GlassScrimDark.copy(alpha = 0.28f))),
-                        noiseFactor = 0.03f
-                    )
+                    HazeBlurStyle {
+                        backgroundColor(GlassScrimDark.copy(alpha = 0.24f))
+                        blurRadius(18.dp)
+                        colorEffects(listOf(HazeColorEffect.tint(GlassScrimDark.copy(alpha = 0.28f))))
+                        noiseFactor(0.03f)
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -496,12 +494,11 @@ fun QrScannerDialog(
                             .fillMaxSize()
                             .then(
                                 if (useFrostedOuterMask) {
-                                    Modifier.hazeEffect(
-                                        state = qrHazeState,
-                                        style = outerMaskStyle
-                                    ) {
-                                        inputScale = HazeInputScale.Fixed(0.5f)
-                                    }
+                                    Modifier.hazeBlur(
+                                        input = HazeInput.Sources(qrHazeState),
+                                        style = outerMaskStyle,
+                                        performanceMode = HazePerformanceMode.Fixed(0.5f)
+                                    )
                                 } else {
                                     Modifier.background(GlassScrimDark.copy(alpha = 0.56f))
                                 }

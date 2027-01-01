@@ -38,8 +38,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -269,9 +270,15 @@ internal fun BoxScope.GlassDragThumb(
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
+    val hazeState = LocalAppGlassHazeState.current
     val useGlassThumb = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
-        LocalInWindowGlassHostAvailable.current
+        hazeState != null
+    val thumbGlassStyle = remember(capsuleShape) {
+        HazeGlassStyle.clear.then {
+            shape(capsuleShape)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -299,10 +306,13 @@ internal fun BoxScope.GlassDragThumb(
                 spotColor = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f))
             )
             .then(
-                if (useGlassThumb && state.pressProgress.value.coerceIn(0f, 1f) > 0.05f) {
+                if (useGlassThumb && hazeState != null && state.pressProgress.value.coerceIn(0f, 1f) > 0.05f) {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
                     Modifier
-                        .glassEffect(WexpaGlass.Clear, capsuleShape)
+                        .hazeGlass(
+                            input = HazeInput.Sources(hazeState),
+                            style = thumbGlassStyle
+                        )
                         .border(
                             width = 0.5.dp,
                             color = Color.White.copy(alpha = (0.42f * p).coerceIn(0f, 1f)),

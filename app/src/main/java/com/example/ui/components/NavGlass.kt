@@ -20,7 +20,7 @@ import com.example.ui.theme.MaterialLookPreference
 internal val NavGlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
 
 /**
- * Renders this composable as a Liquid Glass surface powered by `com.wexpa.liquidglass`,
+ * Renders this composable as a Liquid Glass surface powered by Haze 2.2.0 `Modifier.hazeGlass`,
  * reading all optical and material parameters from [LocalLiquidGlassConfig].
  */
 @Composable

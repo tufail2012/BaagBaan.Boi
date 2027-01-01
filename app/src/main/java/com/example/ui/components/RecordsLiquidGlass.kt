@@ -24,14 +24,15 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.cardShadowElevationDp
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
  * Liquid Glass modifier for Records and app-wide card surfaces, routed through
- * the central [opticalFoldLiquidGlass] adapter powered by `com.wexpa.liquidglass`.
+ * the central [opticalFoldLiquidGlass] adapter powered by Haze 2.2.0 `Modifier.hazeGlass`.
  */
 @Composable
 fun Modifier.recordsLiquidGlass(
@@ -108,18 +109,16 @@ fun Modifier.recordsDropdownLiquidGlass(
             Color.White.copy(alpha = if (isDark || isAmoled) 0.06f else 0.12f)
         )
     )
-    val hazeStyle = HazeStyle(
-        backgroundColor = surfaceTintColor.copy(alpha = if (isAmoled) 0.55f else if (isDark) 0.50f else 0.58f),
-        blurRadius = 32.dp,
-        tints = listOf(
-            HazeTint(
-                color = if (isAmoled) Color.Black.copy(alpha = 0.25f)
-                        else if (isDark) Color(0xFF0F172A).copy(alpha = 0.22f)
-                        else Color.White.copy(alpha = 0.35f)
-            )
-        ),
-        noiseFactor = 0.05f
-    )
+    val hazeBgColor = surfaceTintColor.copy(alpha = if (isAmoled) 0.55f else if (isDark) 0.50f else 0.58f)
+    val hazeTintColor = if (isAmoled) Color.Black.copy(alpha = 0.25f)
+        else if (isDark) Color(0xFF0F172A).copy(alpha = 0.22f)
+        else Color.White.copy(alpha = 0.35f)
+    val hazeStyle = HazeBlurStyle {
+        backgroundColor(hazeBgColor)
+        blurRadius(32.dp)
+        colorEffects(listOf(HazeColorEffect.tint(hazeTintColor)))
+        noiseFactor(0.05f)
+    }
 
     return this
         .shadow(
@@ -131,7 +130,7 @@ fun Modifier.recordsDropdownLiquidGlass(
         .clip(shape)
         .then(
             if (hazeState != null) {
-                Modifier.hazeEffect(state = hazeState, style = hazeStyle)
+                Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = hazeStyle)
             } else {
                 logMissingHazeSource("recordsDropdownLiquidGlass")
                 Modifier
@@ -176,7 +175,7 @@ internal fun mochyBackdropScale(blurPx: Float): Float = when {
 }
 
 /**
- * Shared soft translucent surface modifier. Uses `com.wexpa.liquidglass` in Liquid Glass
+ * Shared soft translucent surface modifier. Uses Haze 2.2.0 `Modifier.hazeGlass` in Liquid Glass
  * mode and clean elevated tonal surface in Material 3 Expressive / Pure Flat modes.
  */
 @Composable

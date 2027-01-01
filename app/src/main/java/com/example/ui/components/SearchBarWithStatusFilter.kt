@@ -96,9 +96,12 @@ import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
 val PAYMENT_STATUS_FILTER_OPTIONS = listOf(
     "All Records",
@@ -212,17 +215,14 @@ fun SearchBarWithStatusFilter(
                             .then(
                                 if (com.example.ui.theme.isRealGlassActive()) {
                                     if (hazeState != null) {
-                                        Modifier.hazeEffect(
-                                            state = hazeState,
-                                            style = dev.chrisbanes.haze.HazeStyle(
-                                                blurRadius = 12.dp,
-                                                tints = listOf(
-                                                    dev.chrisbanes.haze.HazeTint(
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                                    )
-                                                ),
-                                                backgroundColor = Color.Transparent
-                                            )
+                                        val tintColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                        Modifier.hazeBlur(
+                                            input = HazeInput.Sources(hazeState),
+                                            style = HazeBlurStyle {
+                                                backgroundColor(Color.Transparent)
+                                                blurRadius(12.dp)
+                                                colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+                                            }
                                         )
                                     } else {
                                         logMissingHazeSource("SearchBarWithStatusFilter.inline")
@@ -655,17 +655,14 @@ private fun Modifier.filterPillSurface(
             .then(
                 if (com.example.ui.theme.isRealGlassActive()) {
                     if (hazeState != null) {
-                        Modifier.hazeEffect(
-                            state = hazeState,
-                            style = dev.chrisbanes.haze.HazeStyle(
-                                blurRadius = 12.dp,
-                                tints = listOf(
-                                    dev.chrisbanes.haze.HazeTint(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                    )
-                                ),
-                                backgroundColor = Color.Transparent
-                            )
+                        val tintColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                        Modifier.hazeBlur(
+                            input = HazeInput.Sources(hazeState),
+                            style = HazeBlurStyle {
+                                backgroundColor(Color.Transparent)
+                                blurRadius(12.dp)
+                                colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+                            }
                         )
                     } else {
                         logMissingHazeSource("SearchBarWithStatusFilter.filterChip")
@@ -1291,7 +1288,7 @@ fun FloatingRecordsScrollToTopButton(
             .then(
                 if (com.example.ui.theme.isRealGlassActive()) {
                     if (hazeState != null) {
-                        Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thin())
+                        Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = HazeMaterials.thin())
                     } else {
                         logMissingHazeSource("SearchBarWithStatusFilter.actionCircle")
                         Modifier

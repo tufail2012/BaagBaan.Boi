@@ -137,10 +137,12 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getSectionAccentColor
 import com.example.ui.theme.legibilityTextShadow
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.hazeGlassContainer
 import androidx.compose.foundation.shape.CornerBasedShape
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -502,22 +504,19 @@ fun AgriHeader(
                         alpha = if (isDark) 0.35f else 0.45f
                     )
                     if (supportsBlur && hazeState != null) {
+                        val islandTintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = if (isDark) 0.58f else 0.65f
+                        )
                         Modifier
                             .clip(headerShape)
-                            .hazeEffect(
-                                state = hazeState,
-                                style = HazeStyle(
-                                    backgroundColor = Color.Transparent,
-                                    blurRadius = 20.dp,
-                                    tints = listOf(
-                                        HazeTint(
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                                alpha = if (isDark) 0.58f else 0.65f
-                                            )
-                                        )
-                                    ),
-                                    noiseFactor = 0.02f
-                                )
+                            .hazeBlur(
+                                input = HazeInput.Sources(hazeState),
+                                style = HazeBlurStyle {
+                                    backgroundColor(Color.Transparent)
+                                    blurRadius(20.dp)
+                                    colorEffects(listOf(HazeColorEffect.tint(islandTintColor)))
+                                    noiseFactor(0.02f)
+                                }
                             )
                             .border(0.75.dp, islandBorderColor, headerShape)
                     } else {
@@ -664,13 +663,13 @@ fun AgriHeader(
                 // RIGHT SIDE: Compact Floating Glass Action Island
                 if (!isAttendanceScreen) {
                     Row(
-                        modifier = if (isHeaderLiquidGlass) {
+                        modifier = (if (isHeaderLiquidGlass) {
                             Modifier.padding(vertical = 2.dp)
                         } else {
                             Modifier
                                 .then(islandSurfaceModifier)
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
-                        },
+                        }).then(if (isHeaderLiquidGlass) Modifier.hazeGlassContainer(mergeDistance = 10.dp) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (isHeaderLiquidGlass) 6.dp else 2.dp)
                     ) {
@@ -865,22 +864,19 @@ fun AgriHeader(
                                 alpha = if (isDark) 0.35f else 0.45f
                             )
                             if (supportsBlur && hazeState != null) {
+                                val headerTintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = if (isDark) 0.58f else 0.65f
+                                )
                                 Modifier
                                     .clip(headerPillShape)
-                                    .hazeEffect(
-                                        state = hazeState,
-                                        style = HazeStyle(
-                                            backgroundColor = Color.Transparent,
-                                            blurRadius = 20.dp,
-                                            tints = listOf(
-                                                HazeTint(
-                                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                                        alpha = if (isDark) 0.58f else 0.65f
-                                                    )
-                                                )
-                                            ),
-                                            noiseFactor = 0.02f
-                                        )
+                                    .hazeBlur(
+                                        input = HazeInput.Sources(hazeState),
+                                        style = HazeBlurStyle {
+                                            backgroundColor(Color.Transparent)
+                                            blurRadius(20.dp)
+                                            colorEffects(listOf(HazeColorEffect.tint(headerTintColor)))
+                                            noiseFactor(0.02f)
+                                        }
                                     )
                                     .border(0.75.dp, headerBorderColor, headerPillShape)
                             } else {
@@ -1039,6 +1035,9 @@ fun AgriHeader(
                     if (!isAttendanceScreen) {
                         // Right Action Buttons
                         Row(
+                            modifier = Modifier.then(
+                                if (isHeaderLiquidGlass) Modifier.hazeGlassContainer(mergeDistance = 10.dp) else Modifier
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1792,25 +1791,23 @@ fun Modifier.frostedLiquidGlassMenuBackground(
         }
     )
 
-    // Neutral Frosted Liquid Glass HazeStyle: blurRadius 48.dp, strong neutral diffusion, no accent color wash
-    val hazeStyle = HazeStyle(
-        backgroundColor = if (isAmoled) {
-            Color.Black.copy(alpha = 0.55f)
-        } else if (isDark) {
-            Color(0xFF16141D).copy(alpha = 0.48f)
-        } else {
-            Color.White.copy(alpha = 0.52f)
-        },
-        blurRadius = 48.dp,
-        tints = listOf(
-            HazeTint(
-                color = if (isAmoled) Color.Black.copy(alpha = 0.30f)
-                        else if (isDark) Color(0xFF16141D).copy(alpha = 0.28f)
-                        else Color.White.copy(alpha = 0.30f)
-            )
-        ),
-        noiseFactor = 0.05f
-    )
+    // Neutral Frosted Liquid Glass HazeBlurStyle: blurRadius 48.dp, strong neutral diffusion, no accent color wash
+    val neutralBgColor = if (isAmoled) {
+        Color.Black.copy(alpha = 0.55f)
+    } else if (isDark) {
+        Color(0xFF16141D).copy(alpha = 0.48f)
+    } else {
+        Color.White.copy(alpha = 0.52f)
+    }
+    val neutralTintColor = if (isAmoled) Color.Black.copy(alpha = 0.30f)
+        else if (isDark) Color(0xFF16141D).copy(alpha = 0.28f)
+        else Color.White.copy(alpha = 0.30f)
+    val hazeStyle = HazeBlurStyle {
+        backgroundColor(neutralBgColor)
+        blurRadius(48.dp)
+        colorEffects(listOf(HazeColorEffect.tint(neutralTintColor)))
+        noiseFactor(0.05f)
+    }
 
     return this
         // 1. Soft floating drop shadow with clean neutral ambient shadow
@@ -1822,7 +1819,7 @@ fun Modifier.frostedLiquidGlassMenuBackground(
         )
         .clip(shape)
         // 2. Real optical backdrop blur via Haze
-        .hazeEffect(state = hazeState, style = hazeStyle)
+        .hazeBlur(input = HazeInput.Sources(hazeState), style = hazeStyle)
         // 4. Soft noise grain overlay and pure white specular top highlight
         .drawWithContent {
             drawContent()
@@ -1885,20 +1882,18 @@ fun Modifier.frostedLiquidGlassMenuItem(
         return this.clip(shape)
     }
     val hazeStyle = if (hazeState != null) {
-        HazeStyle(
-            backgroundColor = if (isDark || isAmoled) Color(0xFF14121A).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.45f),
-            blurRadius = 16.dp,
-            tints = listOf(
-                HazeTint(
-                    color = if (isDark || isAmoled) {
-                        accentColor.copy(alpha = 0.10f)
-                    } else {
-                        Color.White.copy(alpha = 0.50f)
-                    }
-                )
-            ),
-            noiseFactor = 0.20f
-        )
+        val menuBgColor = if (isDark || isAmoled) Color(0xFF14121A).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.45f)
+        val menuTintColor = if (isDark || isAmoled) {
+            accentColor.copy(alpha = 0.10f)
+        } else {
+            Color.White.copy(alpha = 0.50f)
+        }
+        HazeBlurStyle {
+            backgroundColor(menuBgColor)
+            blurRadius(16.dp)
+            colorEffects(listOf(HazeColorEffect.tint(menuTintColor)))
+            noiseFactor(0.20f)
+        }
     } else null
 
     // Subtle 1dp glass rim with top specular sheen and accent refraction
@@ -1951,7 +1946,7 @@ fun Modifier.frostedLiquidGlassMenuItem(
         .clip(shape)
         .then(
             if (hazeState != null && hazeStyle != null) {
-                Modifier.hazeEffect(state = hazeState, style = hazeStyle)
+                Modifier.hazeBlur(input = HazeInput.Sources(hazeState), style = hazeStyle)
             } else {
                 logMissingHazeSource("frostedLiquidGlassMenuItem")
                 Modifier
@@ -2037,13 +2032,13 @@ fun Modifier.profileMenuLiquidGlass(
         GlassStyle.LIQUID -> {
             val tintColor = surfaceTintColor.copy(alpha = surfaceOpacity)
             if (hazeState != null) {
-                val fallbackStyle = HazeStyle(
-                    backgroundColor = Color.Transparent,
-                    blurRadius = blurRadius,
-                    tints = listOf(HazeTint(color = tintColor)),
-                    noiseFactor = 0.04f
-                )
-                baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
+                val fallbackStyle = HazeBlurStyle {
+                    backgroundColor(Color.Transparent)
+                    blurRadius(blurRadius)
+                    colorEffects(listOf(HazeColorEffect.tint(tintColor)))
+                    noiseFactor(0.04f)
+                }
+                baseModifier.hazeBlur(input = HazeInput.Sources(hazeState), style = fallbackStyle)
             } else {
                 logMissingHazeSource("profileMenuLiquidGlass.liquid")
                 baseModifier.background(tintColor, shape)
@@ -2051,13 +2046,13 @@ fun Modifier.profileMenuLiquidGlass(
         }
         GlassStyle.BLUR -> {
             if (hazeState != null) {
-                val fallbackStyle = HazeStyle(
-                    backgroundColor = Color.Transparent,
-                    blurRadius = blurRadius,
-                    tints = emptyList(),
-                    noiseFactor = 0.04f
-                )
-                baseModifier.hazeEffect(state = hazeState, style = fallbackStyle)
+                val fallbackStyle = HazeBlurStyle {
+                    backgroundColor(Color.Transparent)
+                    blurRadius(blurRadius)
+                    colorEffects(emptyList())
+                    noiseFactor(0.04f)
+                }
+                baseModifier.hazeBlur(input = HazeInput.Sources(hazeState), style = fallbackStyle)
             } else {
                 logMissingHazeSource("profileMenuLiquidGlass.blur")
                 baseModifier

@@ -26,10 +26,14 @@ import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.GlassInteraction
-import com.wexpa.liquidglass.GlassStyle as WexpaGlassStyle
-import com.wexpa.liquidglass.glassEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.hazeGlass
 
 @Composable
 internal fun isLightDarkGlassEdgeActive(isDark: Boolean, isAmoled: Boolean): Boolean =
@@ -174,9 +178,9 @@ private fun resolveOpticalFoldPreset(
 }
 
 /**
- * Central Liquid Glass adapter powered by `com.wexpa.liquidglass.glassEffect`.
- * Separate-window popup menus (`isMenu == true`) use a safe frosted surface so they
- * never lose their `LiquidGlassTheme` host across Android windows.
+ * Central Liquid Glass adapter powered by Haze 2.2.0 `Modifier.hazeGlass`.
+ * Scrolling cards/forms/inputs render in-place so text stays razor-sharp and
+ * pager/tab animations stay locked inside their containers.
  */
 @Composable
 internal fun Modifier.opticalFoldLiquidGlass(
@@ -195,16 +199,15 @@ internal fun Modifier.opticalFoldLiquidGlass(
         com.example.ui.theme.isRealGlassActive() &&
         config.ios27DarkEdgesEnabled
 
-    val useWexpaGlass = com.example.ui.theme.isRealGlassActive() &&
-        !isMenu &&
+    val activeHazeState = LocalAppGlassHazeState.current
+    val useHazeGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
-        LocalInWindowGlassHostAvailable.current
+        activeHazeState != null
 
-    if (useWexpaGlass) {
-        // Scrolling cards, form sections, and input fields MUST render in-place (never hoisted
-        // into LiquidGlassTheme's root overlay) so input text stays razor-sharp and pager/tab
-        // animations stay locked cleanly inside their own containers.
-        val useInPlaceSurface = !isSheet && (
+    if (useHazeGlass) {
+        // Scrolling cards, form sections, and input fields render in-place so input text stays
+        // razor-sharp and pager/tab animations stay locked cleanly inside their own containers.
+        val useInPlaceSurface = !isSheet && !isMenu && (
             !allowOverlayGlass ||
                 area == LiquidGlassArea.RECORDS_AND_CARDS ||
                 area == LiquidGlassArea.NEW_ENTRY_FORMS ||
@@ -261,34 +264,13 @@ internal fun Modifier.opticalFoldLiquidGlass(
         }
 
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
-        val tintAmount = ((1f - clarity) * 50f).coerceIn(0f, 100f)
         val isAmoled = isAppInAmoledMode()
-        val lightStyle = WexpaGlassStyle.toolbar(dark = false, tintAmount = tintAmount).copy(
-            edgeLight = 0.35f,
-            fresnel = 0.10f,
-            innerShadow = 0.05f,
-            contactShadow = 0.25f
-        )
-        val darkStyle = WexpaGlassStyle.toolbar(dark = true, tintAmount = tintAmount).copy(
-            tintLift = if (isAmoled) 0.055f else 0.085f,
-            edgeLight = 0.45f,
-            fresnel = 0.12f,
-            innerShadow = 0.06f,
-            contactShadow = 0.20f
-        )
-        val baseGlass = if (!isSheet && clarity >= 0.90f) {
-            WexpaGlass.Clear
-        } else {
-            WexpaGlass(style = lightStyle, dark = darkStyle)
-        }
         val effectiveTintAlpha = when {
             clarity < 0f -> {
-                // Frosted (-1f) -> Balanced (0f): boost tint veil smoothly for frosted readability
                 val frostT = -clarity
                 (config.surfaceOpacity + frostT * 0.36f).coerceIn(0f, 0.72f)
             }
             clarity > 0f -> {
-                // Balanced (0f) -> Crystal Clear (+1f): reduce tint veil proportionally
                 val clearFactor = (1f - clarity * 0.78f).coerceIn(0.18f, 1f)
                 (config.surfaceOpacity * clearFactor).coerceIn(0f, 0.85f)
             }
@@ -298,24 +280,108 @@ internal fun Modifier.opticalFoldLiquidGlass(
             config.surfaceTintColor != Color.Unspecified &&
             config.surfaceTintColor.alpha > 0f &&
             effectiveTintAlpha > 0.01f
-        val tintedGlass = if (hasExplicitCustomTint) {
-            baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
-        } else {
-            baseGlass
-        }
         val isInteractiveArea = !isSheet && (
             area == LiquidGlassArea.NAV_AND_HEADER ||
                 area == LiquidGlassArea.CONTROLS_AND_SLIDERS
             )
         val context = LocalContext.current
-        val resolvedGlass = if (isInteractiveArea && DisplayPreferences.animationsEnabled) {
-            if (IosMotion.isReducedMotion(context)) {
-                tintedGlass.interactive(true, GlassInteraction.ReducedMotion)
+        val animationsEnabled = DisplayPreferences.animationsEnabled
+        val isReducedMotion = IosMotion.isReducedMotion(context)
+        val enablePressedInteraction = isInteractiveArea && animationsEnabled && !isReducedMotion
+        val useClearStyle = !isSheet && !isMenu && clarity >= 0.85f
+        val customTintColor = config.surfaceTintColor
+
+        val resolvedHazeGlassStyle = remember(
+            shape,
+            isSheet,
+            isMenu,
+            useClearStyle,
+            clarity,
+            isDarkOrAmoled,
+            isAmoled,
+            lightDarkEdgesActive,
+            hasExplicitCustomTint,
+            customTintColor,
+            effectiveTintAlpha,
+            enablePressedInteraction
+        ) {
+            val baseStyle = if (useClearStyle) HazeGlassStyle.clear else HazeGlassStyle.regular
+            val resolvedBgColor = if (isDarkOrAmoled) {
+                if (isAmoled) Color.Black else Color(0xFF101216)
             } else {
-                tintedGlass.interactive()
+                Color.White
             }
-        } else {
-            tintedGlass
+            val resolvedTint = when {
+                isSheet || isMenu -> {
+                    if (isDarkOrAmoled) {
+                        (if (isAmoled) Color(0xFF0E1016) else Color(0xFF161922)).copy(
+                            alpha = if (isAmoled) 0.86f else if (isMenu) 0.80f else 0.84f
+                        )
+                    } else {
+                        Color.White.copy(alpha = if (isMenu) 0.78f else 0.84f)
+                    }
+                }
+                hasExplicitCustomTint -> customTintColor.copy(alpha = effectiveTintAlpha)
+                useClearStyle && isLightMode -> Color.White.copy(alpha = 0.20f)
+                isDarkOrAmoled -> {
+                    (if (isAmoled) Color(0xFF0E1016) else Color(0xFF181C24)).copy(
+                        alpha = (0.34f - clarity * 0.18f).coerceIn(0.12f, 0.62f)
+                    )
+                }
+                else -> Color.White.copy(alpha = (0.28f - clarity * 0.16f).coerceIn(0.08f, 0.56f))
+            }
+            val resolvedEdgeOutlineColor = when {
+                isDarkOrAmoled -> Color.White.copy(alpha = 0.22f)
+                useClearStyle && isLightMode -> Color.Black.copy(alpha = if (lightDarkEdgesActive) 0.26f else 0.14f)
+                lightDarkEdgesActive -> Color.Black.copy(alpha = 0.26f)
+                else -> Color.Black.copy(alpha = 0.12f)
+            }
+            val resolvedFallbackColor = if (isDarkOrAmoled) Color(0xE6161922) else Color(0xEBF5F7FA)
+
+            baseStyle.then {
+                when (val targetShape = shape) {
+                    is RoundedCornerShape -> this.shape(targetShape)
+                    is ContinuousRoundedCornerShape -> this.shape(targetShape)
+                    else -> this.shape(
+                        RoundedCornerShape(
+                            targetShape.topStart,
+                            targetShape.topEnd,
+                            targetShape.bottomEnd,
+                            targetShape.bottomStart
+                        )
+                    )
+                }
+                if (isSheet || isMenu) {
+                    optics {
+                        copy(
+                            blurRadius = OpticalSizeValue.Fixed(if (isSheet) 26.dp else 22.dp),
+                            refractionStrength = if (isSheet) 0.25f else 0.45f,
+                            refractionFoldStrength = if (isSheet) 0.15f else 0.35f
+                        )
+                    }
+                }
+                backgroundColor(resolvedBgColor)
+                chromaticAberrationStrength(0f)
+                tint(resolvedTint)
+                rimHighlight(
+                    intensity = if (isDarkOrAmoled) 0.50f else 0.40f,
+                    width = 1.dp,
+                    sides = 0.65f
+                )
+                edgeOutline(color = resolvedEdgeOutlineColor, width = 0.75.dp)
+                fallbackColor(resolvedFallbackColor)
+                if (enablePressedInteraction) {
+                    pressed {
+                        animate(
+                            toSpec = IosMotion.GlassPressSpring,
+                            fromSpec = IosMotion.GlassReleaseSpring
+                        ) {
+                            scale(1.04f)
+                            lightingIntensity(1.25f)
+                        }
+                    }
+                }
+            }
         }
         val edgeBorder = if (lightDarkEdgesActive) {
             Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
@@ -323,7 +389,15 @@ internal fun Modifier.opticalFoldLiquidGlass(
             Modifier
         }
         return this
-            .glassEffect(resolvedGlass, shape)
+            .hazeGlass(
+                input = HazeInput.Sources(activeHazeState),
+                style = resolvedHazeGlassStyle,
+                interactionReducedMotionPolicy = if (!animationsEnabled || isReducedMotion) {
+                    GlassReducedMotionPolicy.Reduced
+                } else {
+                    GlassReducedMotionPolicy.Full
+                }
+            )
             .then(edgeBorder)
     }
 

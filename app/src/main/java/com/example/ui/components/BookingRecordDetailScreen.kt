@@ -156,10 +156,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.PaddingValues
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
 import kotlinx.coroutines.withContext
@@ -1471,14 +1472,16 @@ fun BookingRecordDetailDialog(
                                 else -> Modifier
                                     .then(
                                         if (com.example.ui.theme.isRealGlassActive()) {
-                                            Modifier.hazeEffect(
-                                                state = detailHazeState,
-                                                style = HazeStyle(
-                                                    backgroundColor = Color.Transparent,
-                                                    blurRadius = 20.dp,
-                                                    tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
-                                                    noiseFactor = 0.04f
-                                                )
+                                            Modifier.hazeBlur(
+                                                input = HazeInput.Sources(detailHazeState),
+                                                style = HazeBlurStyle {
+                                                    backgroundColor(Color.Transparent)
+                                                    blurRadius(20.dp)
+                                                    colorEffects(
+                                                        listOf(HazeColorEffect.tint(receiptBaseColor.copy(alpha = 0.25f)))
+                                                    )
+                                                    noiseFactor(0.04f)
+                                                }
                                             )
                                         } else {
                                             Modifier

@@ -249,13 +249,15 @@ class GlassPillMotion(
         }
         val liftTarget = if (lifted) 1.0 else 0.0
         val liftScale = stiffnessScale.toDouble().coerceAtLeast(0.4)
-        stepLift(liftXPos, liftXVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_X * sqrt(liftScale)).let {
+        val activeLiftStiffness = (if (lifted) LIFT_UP_STIFFNESS else LIFT_SETTLE_STIFFNESS) * liftScale
+        val activeLiftDamping = (if (lifted) LIFT_UP_DAMPING else LIFT_SETTLE_DAMPING) * sqrt(liftScale)
+        stepLift(liftXPos, liftXVel, liftTarget, dt, activeLiftStiffness, activeLiftDamping).let {
             liftXPos = it.first; liftXVel = it.second
         }
-        stepLift(liftYPos, liftYVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_Y * sqrt(liftScale)).let {
+        stepLift(liftYPos, liftYVel, liftTarget, dt, activeLiftStiffness, activeLiftDamping).let {
             liftYPos = it.first; liftYVel = it.second
         }
-        stepLift(liftPos, liftVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_X * sqrt(liftScale)).let {
+        stepLift(liftPos, liftVel, liftTarget, dt, activeLiftStiffness, activeLiftDamping).let {
             liftPos = it.first; liftVel = it.second
         }
         val liftSettled = !lifted && liftXPos == 0.0 && liftYPos == 0.0 && liftPos == 0.0
@@ -341,10 +343,13 @@ class GlassPillMotion(
         const val TRAVEL_STIFFNESS = 380.0
         val TRAVEL_DAMPING = 2.0 * 0.68 * sqrt(TRAVEL_STIFFNESS)
 
-        // UIKit-measured iOS 26 lift / settle spring: dampingRatio = 0.62, stiffness = 460
-        const val LIFT_STIFFNESS = 460.0
-        val LIFT_DAMPING_X = 2.0 * 0.62 * sqrt(LIFT_STIFFNESS)
-        val LIFT_DAMPING_Y = 2.0 * 0.62 * sqrt(LIFT_STIFFNESS)
+        // Crisp lift-up spring for immediate finger response
+        const val LIFT_UP_STIFFNESS = 680.0
+        val LIFT_UP_DAMPING = 2.0 * 0.78 * sqrt(LIFT_UP_STIFFNESS)
+
+        // Smooth elastic release settle spring: dampingRatio = 0.58, stiffness = 340
+        const val LIFT_SETTLE_STIFFNESS = 340.0
+        val LIFT_SETTLE_DAMPING = 2.0 * 0.58 * sqrt(LIFT_SETTLE_STIFFNESS)
 
         // Damped spring rebound for velocity squash/stretch returning to (1f, 1f)
         const val SQUASH_STIFFNESS = 420.0

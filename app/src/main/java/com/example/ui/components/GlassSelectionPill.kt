@@ -27,8 +27,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LocalLiquidGlassConfig
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle as HazeGlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.roundToInt
 
 /** How much taller than the bar the pill stands while it is lifted. */
@@ -109,9 +110,15 @@ internal fun GlassSelectionPill(
     val isLiftedLens = liftAmount > 0.05f
     val restingTint = tintColor.copy(alpha = (tintColor.alpha * (1f - liftAmount)).coerceIn(0f, 1f))
 
+    val hazeState = LocalAppGlassHazeState.current
     val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
-        LocalInWindowGlassHostAvailable.current
+        hazeState != null
+    val lensGlassStyle = remember(shape) {
+        HazeGlassStyle.clear.then {
+            this.shape(shape)
+        }
+    }
 
     Box(
         modifier
@@ -120,7 +127,7 @@ internal fun GlassSelectionPill(
                 scaleY = motion.squashScaleY
             }
             .then(
-                if (isLiftedLens && isLiquid && canRenderRealGlass) {
+                if (isLiftedLens && isLiquid && canRenderRealGlass && hazeState != null) {
                     Modifier
                         .shadow(
                             elevation = (6f * liftAmount).dp,
@@ -129,7 +136,10 @@ internal fun GlassSelectionPill(
                             ambientColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f)),
                             spotColor = Color.Black.copy(alpha = (0.10f * liftAmount).coerceIn(0f, 0.10f))
                         )
-                        .glassEffect(WexpaGlass.Clear, shape)
+                        .hazeGlass(
+                            input = HazeInput.Sources(hazeState),
+                            style = lensGlassStyle
+                        )
                 } else {
                     Modifier.background(color = restingTint, shape = shape)
                 }
