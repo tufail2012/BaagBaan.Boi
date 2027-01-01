@@ -360,8 +360,8 @@ internal fun Modifier.opticalFoldLiquidGlass(
                         )
                         else -> copy(
                             blurRadius = OpticalSizeValue.Fixed(1.25.dp),
-                            refractionStrength = 0.88f,
-                            refractionFoldStrength = 0.18f
+                            refractionStrength = 0.92f,
+                            refractionFoldStrength = 0.62f
                         )
                     }
                 }
