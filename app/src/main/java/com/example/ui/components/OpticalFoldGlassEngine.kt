@@ -377,7 +377,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                             fromSpec = IosMotion.GlassReleaseSpring
                         ) {
                             scale(1.04f)
-                            lightingIntensity(1.25f)
+                            lightingIntensity(0.85f)
                         }
                     }
                 }
