@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,8 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +45,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -54,6 +55,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,7 +76,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -195,7 +199,7 @@ fun LiquidGlassSegmentedSwitcher(
         accentColor = accentColor,
         modifier = modifier.padding(vertical = 2.dp),
         barHeight = barHeight,
-        tabContent = { index, isSelected, _ ->
+        tabContent = { index, isSelected, scale ->
             val targetColor = if (isSelected) activeTextColor else inactiveTextColor
             val textColor by animateColorAsState(
                 targetValue = targetColor,
@@ -212,7 +216,11 @@ fun LiquidGlassSegmentedSwitcher(
                 color = textColor,
                 maxLines = 1,
                 softWrap = softWrap,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
             )
         }
     )
@@ -255,7 +263,6 @@ internal fun RealGlassPillBar(
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
 
-    val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
     if (isMaterialLook) {
@@ -345,13 +352,10 @@ internal fun RealGlassPillBar(
     val navGlassEnabled = LiquidGlassPreference.enabled &&
         !isMaterialLook &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-    val isPureFlat = !isMaterialLook && !navGlassEnabled
     val useGlass = navGlassEnabled && isGlassSupported()
 
-    val config = LocalLiquidGlassConfig.current
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val padDp = 4.dp
-    val padPx = with(density) { padDp.toPx() }
 
     val motion = remember { GlassPillMotion(scope, selectedIndex.coerceIn(0, itemCount - 1)) }
     motion.reduceMotion = reduceMotion
@@ -367,17 +371,28 @@ internal fun RealGlassPillBar(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnSelectFromDrag by rememberUpdatedState(onSelectFromDrag)
 
+    val hoveredIndex by remember(itemCount, selectedIndex) {
+        derivedStateOf {
+            if (motion.isDraggingNow) {
+                motion.position.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
+            } else {
+                selectedIndex.coerceIn(0, itemCount - 1)
+            }
+        }
+    }
+    val platterScale = if (reduceMotion) 1f else 1f + 0.015f * motion.lift.coerceIn(0f, 1f)
+    val pillLiftScale = if (reduceMotion) 0f else motion.lift.coerceIn(0f, 1f)
+
     val segWidthPx = if (rowSize.width > 0) rowSize.width.toFloat() / itemCount else 0f
     motion.stepDp = if (density.density > 0f) segWidthPx / density.density else 0f
 
     val rowHeightPx = rowSize.height.toFloat()
     val restSize = Size(segWidthPx, rowHeightPx)
-    val liftedHeightPx = rowHeightPx + padPx * 2f + with(density) { PILL_GROW_HEIGHT.toPx() }
-    val liftedSize = if (rowHeightPx > 0f) {
-        Size(liftedHeightPx * segWidthPx / rowHeightPx, liftedHeightPx)
-    } else {
-        restSize
-    }
+    val pillGrowPx = with(density) { 6.dp.toPx() }
+    val glassLiftedSize = Size(
+        width = restSize.width * 1.06f,
+        height = restSize.height + pillGrowPx
+    )
     val segLiftedSize = Size(restSize.width * 1.03f, restSize.height * 1.03f)
     val pillCenterInRow: (Float) -> Offset = { pos ->
         val x = pos * segWidthPx + segWidthPx / 2f
@@ -394,171 +409,145 @@ internal fun RealGlassPillBar(
 
     val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.86f) else Color(0xFF0F172A).copy(alpha = 0.86f)
-    val indicatorColor = if (useGlass) {
-        config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
-    } else {
-        iosRestFillColor
-    }
 
     // Outer unclipped Box allows lifted GlassSelectionPill to stretch past track edges.
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(barHeight)
+            .graphicsLayer {
+                scaleX = platterScale
+                scaleY = platterScale
+            }
     ) {
-        val inPlaceTrackFill = remember(
-            isDark,
-            isAmoled,
-            config.surfaceTintColor,
-            config.surfaceOpacity,
-            com.example.ui.theme.LiquidGlassSettings.surfaceTintColor
-        ) {
-            val base = when {
-                isAmoled -> Color(0xFF141416).copy(alpha = 0.80f)
-                isDark -> Color(0xFF1C222D).copy(alpha = 0.72f)
-                else -> Color.White.copy(alpha = 0.72f)
-            }
-            val hasCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
-                config.surfaceTintColor != Color.Unspecified &&
-                config.surfaceTintColor.alpha > 0f &&
-                config.surfaceOpacity > 0.01f
-            if (hasCustomTint) {
-                androidx.compose.ui.graphics.lerp(
-                    base,
-                    config.surfaceTintColor.copy(alpha = base.alpha),
-                    (config.surfaceOpacity * 0.35f).coerceIn(0f, 0.35f)
-                )
-            } else {
-                base
-            }
-        }
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(pillShape)
+                .matchParentSize()
                 .then(
                     when {
                         useGlass -> Modifier
-                            .background(inPlaceTrackFill, pillShape)
-                            .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
-                        isMaterialLook -> Modifier.material3SoftBlurSurface(
-                            shape = pillShape,
-                            blurRadius = 20.dp,
-                            darkAlpha = 0.62f,
-                            lightAlpha = 0.70f
-                        )
+                            .clip(pillShape)
+                            .liquidGlassNav(shape = pillShape, allowOverlayGlass = true)
                         else -> Modifier
+                            .clip(pillShape)
                             .background(flatTrackBg, pillShape)
                             .border(0.75.dp, flatTrackBorder, pillShape)
                     }
                 )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
                 .padding(padDp)
         ) {
-            if (showPill && (!useGlass || motion.isFlat)) {
-                FlatSelectionPill(
-                    color = accentColor,
-                    isGlassMode = useGlass,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .pillPlacement(
-                            center = { pillCenterInRow(motion.position) },
-                            size = { motion.liveSize(restSize, segLiftedSize) },
-                        ),
-                )
+            if (showPill) {
+                if (useGlass) {
+                    GlassSelectionPill(
+                        motion = motion,
+                        fillColor = accentColor,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, glassLiftedSize) },
+                            ),
+                    )
+                } else {
+                    FlatSelectionPill(
+                        color = accentColor,
+                        isGlassMode = false,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, segLiftedSize) },
+                            ),
+                    )
+                }
             }
 
             Row(
                 modifier = Modifier
+                    .selectableGroup()
                     .fillMaxSize()
                     .onSizeChanged { rowSize = it }
                     .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
-                            if (itemCount <= 1 || segWidthPx <= 0f) return@pointerInput
-                            detectScrollSafePillDrag(
-                                count = itemCount,
-                                segWidthPx = segWidthPx,
-                                selectedIndexProvider = { currentSelectedIndex },
-                                isRtl = isRtl,
-                                onDragStart = {
-                                    motion.startDrag()
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                },
-                                onDragCancel = {
-                                    motion.release(currentSelectedIndex)
-                                },
-                                onDragEnd = { totalDrag ->
-                                    val ratio = totalDrag / segWidthPx
-                                    val shift = when {
-                                        ratio > 0.35f -> maxOf(1, ratio.roundToInt())
-                                        ratio < -0.35f -> minOf(-1, ratio.roundToInt())
-                                        else -> 0
-                                    }
-                                    val newIndex = (currentSelectedIndex + shift).coerceIn(0, itemCount - 1)
-                                    motion.release(newIndex)
-                                    if (newIndex != currentSelectedIndex) {
-                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                        currentOnSelectFromDrag(newIndex)
-                                    }
-                                },
-                                onDragUpdate = { totalDrag ->
-                                    val dragOffset = when {
-                                        totalDrag > 0 && currentSelectedIndex == itemCount - 1 -> totalDrag * 0.25f
-                                        totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
-                                        else -> totalDrag
-                                    }
-                                    val pos = currentSelectedIndex + dragOffset / segWidthPx
-                                    motion.dragTo(pos)
-                                    val approx = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
-                                    if (approx != lastHapticSegment) {
-                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
-                                        lastHapticSegment = approx
-                                    }
+                        if (itemCount <= 1 || segWidthPx <= 0f) return@pointerInput
+                        detectScrollSafePillDrag(
+                            count = itemCount,
+                            segWidthPx = segWidthPx,
+                            selectedIndexProvider = { currentSelectedIndex },
+                            isRtl = isRtl,
+                            onPressActiveDown = { motion.beginPress() },
+                            onPressActiveUp = { motion.endPress() },
+                            onDragStart = {
+                                motion.startDrag()
+                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            },
+                            onDragCancel = {
+                                motion.release(currentSelectedIndex)
+                            },
+                            onDragEnd = {},
+                            onDragUpdate = {},
+                            onPositionUpdate = { pos ->
+                                motion.dragTo(pos)
+                                val approx = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
+                                if (approx != lastHapticSegment) {
+                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    lastHapticSegment = approx
                                 }
-                            )
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (index in 0 until itemCount) {
-                        val isSelected = index == selectedIndex
-                        val tag = testTags.getOrElse(index) { "pill_tab_$index" }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    if (index != currentSelectedIndex) {
-                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                        motion.animateTo(index)
-                                        lastHapticSegment = index
-                                        currentOnSelect(index)
-                                    } else if (allowRetapIndex == index) {
-                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
-                                        currentOnSelect(index)
-                                    }
+                            },
+                            onPositionEnd = { pos ->
+                                val newIndex = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
+                                motion.release(newIndex)
+                                if (newIndex != currentSelectedIndex) {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    currentOnSelectFromDrag(newIndex)
                                 }
-                                .testTag(tag),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            tabContent(index, isSelected, if (isSelected) 1f else 0.97f)
-                        }
+                            }
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (index in 0 until itemCount) {
+                    val isHovered = index == hoveredIndex
+                    val itemScale = if (isHovered && pillLiftScale > 0.01f) {
+                        1f + 0.08f * pillLiftScale
+                    } else if (isHovered) {
+                        1f
+                    } else {
+                        0.97f
+                    }
+                    val tag = testTags.getOrElse(index) { "pill_tab_$index" }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Tab
+                                selected = index == currentSelectedIndex
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (index != currentSelectedIndex) {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    motion.animateTo(index)
+                                    lastHapticSegment = index
+                                    currentOnSelect(index)
+                                } else if (allowRetapIndex == index) {
+                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    currentOnSelect(index)
+                                }
+                            }
+                            .testTag(tag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        tabContent(index, isHovered, itemScale)
                     }
                 }
             }
-
-        if (useGlass && showPill && !motion.isFlat) {
-            GlassSelectionPill(
-                motion = motion,
-                fillColor = indicatorColor,
-                modifier = Modifier
-                    .matchParentSize()
-                    .pillPlacement(
-                        center = { pillCenterInRow(motion.position) + Offset(padPx, padPx) },
-                        size = { motion.liveSize(restSize, liftedSize) },
-                    ),
-            )
         }
     }
 }
@@ -722,36 +711,62 @@ internal suspend fun PointerInputScope.detectScrollSafePillDrag(
     onDragStart: () -> Unit,
     onDragUpdate: (totalDrag: Float) -> Unit,
     onDragEnd: (totalDrag: Float) -> Unit,
-    onDragCancel: () -> Unit
+    onDragCancel: () -> Unit,
+    onPressActiveDown: () -> Unit = {},
+    onPressActiveUp: () -> Unit = {},
+    onPositionUpdate: ((pos: Float) -> Unit)? = null,
+    onPositionEnd: ((pos: Float) -> Unit)? = null
 ) {
     if (count <= 1 || segWidthPx <= 0f) return
     val direction = if (isRtl) -1f else 1f
     val touchSlop = viewConfiguration.touchSlop
+    val totalWidthPx = segWidthPx * count
+    val maxPos = (count - 1).toFloat()
+
+    fun fingerToPos(xPx: Float): Float {
+        val localFingerX = if (isRtl) (totalWidthPx - xPx) else xPx
+        val rawPos = (localFingerX / segWidthPx) - 0.5f
+        return when {
+            rawPos < 0f -> (rawPos * 0.25f).coerceAtLeast(-0.20f)
+            rawPos > maxPos -> (maxPos + (rawPos - maxPos) * 0.25f).coerceAtMost(maxPos + 0.20f)
+            else -> rawPos
+        }
+    }
 
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val pointerId = down.id
         val startSelectedIndex = selectedIndexProvider().coerceIn(0, count - 1)
-        val totalWidthPx = segWidthPx * count
         val localX = if (isRtl) (totalWidthPx - down.position.x) else down.position.x
         val downSeg = (localX / segWidthPx).toInt().coerceIn(0, count - 1)
         val isOnActiveThumb = (downSeg == startSelectedIndex)
+        if (isOnActiveThumb) {
+            onPressActiveDown()
+        }
 
         var dragLocked = false
         var totalDrag = 0f
+        var latestPos = fingerToPos(down.position.x)
         var lastX = down.position.x
 
         while (true) {
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == pointerId }
             if (change == null) {
-                if (dragLocked) onDragCancel()
+                if (dragLocked) {
+                    onDragCancel()
+                } else if (isOnActiveThumb) {
+                    onPressActiveUp()
+                }
                 break
             }
 
             if (!change.pressed) {
                 if (dragLocked) {
                     onDragEnd(totalDrag)
+                    onPositionEnd?.invoke(latestPos)
+                } else if (isOnActiveThumb) {
+                    onPressActiveUp()
                 }
                 break
             }
@@ -759,6 +774,8 @@ internal suspend fun PointerInputScope.detectScrollSafePillDrag(
             if (change.isConsumed) {
                 if (dragLocked) {
                     onDragCancel()
+                } else if (isOnActiveThumb) {
+                    onPressActiveUp()
                 }
                 break
             }
@@ -772,6 +789,9 @@ internal suspend fun PointerInputScope.detectScrollSafePillDrag(
 
                 // Vertical scroll won first — immediately yield without consuming events.
                 if (absDy > touchSlop * 0.65f && absDy > absDx * 1.15f) {
+                    if (isOnActiveThumb) {
+                        onPressActiveUp()
+                    }
                     break
                 }
 
@@ -789,17 +809,21 @@ internal suspend fun PointerInputScope.detectScrollSafePillDrag(
                 if (shouldEngage) {
                     dragLocked = true
                     totalDrag = dx * direction
+                    latestPos = fingerToPos(change.position.x)
                     lastX = change.position.x
                     change.consume()
                     onDragStart()
                     onDragUpdate(totalDrag)
+                    onPositionUpdate?.invoke(latestPos)
                 }
             } else {
                 val delta = (change.position.x - lastX) * direction
                 lastX = change.position.x
                 totalDrag += delta
+                latestPos = fingerToPos(change.position.x)
                 change.consume()
                 onDragUpdate(totalDrag)
+                onPositionUpdate?.invoke(latestPos)
             }
         }
     }
