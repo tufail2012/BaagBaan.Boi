@@ -567,23 +567,9 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     )
                 }
                 backgroundColor(Color.Transparent)
-                whitePoint(
-                    when {
-                        isAmoled -> -0.10f
-                        isDarkOrAmoled -> -0.06f
-                        else -> 0.06f
-                    }
-                )
-                contrast(
-                    when {
-                        isAmoled -> -0.14f
-                        isDarkOrAmoled -> -0.10f
-                        else -> 0.08f
-                    }
-                )
-                chromaMultiplier(
-                    if (isDarkOrAmoled) (chromaMult * 1.12f).coerceIn(0.60f, 1.56f) else chromaMult
-                )
+                whitePoint(if (isDarkOrAmoled) 0.0f else 0.04f)
+                contrast(0.08f)
+                chromaMultiplier(chromaMult)
                 ambientResponse(0.08f)
                 specularExponent(18f)
                 fresnelExponent(2.6f)
@@ -613,15 +599,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     width = resolvedEdgeOutlineWidth,
                     topAndBottomStrength = resolvedEdgeOutlineTopBottomStrength
                 )
-                edgeShadow(
-                    Color.Black.copy(
-                        alpha = when {
-                            isAmoled -> 0.34f
-                            isDarkOrAmoled -> 0.28f
-                            else -> 0.10f
-                        }
-                    )
-                )
+                edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.10f))
                 if (enablePressedInteraction) {
                     pressed {
                         animate(
