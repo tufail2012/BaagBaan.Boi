@@ -1025,6 +1025,48 @@ fun AgriCropMainScreen(
                         } else {
                             viewMode == 0
                         })
+                    val floatingControlsDensity = LocalDensity.current
+                    var floatingControlsHeightPx by remember { mutableIntStateOf(0) }
+                    // Controls start at extraPadding = 72.dp while screen content starts at 68.dp (+4.dp gap).
+                    val floatingControlsClearanceDp = if (floatingControlsHeightPx > 0) {
+                        with(floatingControlsDensity) { floatingControlsHeightPx.toDp() } + 4.dp
+                    } else {
+                        0.dp
+                    }
+                    val isCurrentPageCropTab = !selectedService.equals("Bookings", ignoreCase = true) &&
+                        !selectedService.equals("Attendance", ignoreCase = true) &&
+                        !currentPageCategory.equals("Garden Planning", ignoreCase = true)
+                    val editingRecordId by viewModel.editingRecordId.collectAsState()
+                    val isEditingCurrentRecord = editingRecordId != null
+                    val allCropRecords by viewModel.allRecords.collectAsState(initial = emptyList())
+                    val currentPageRecordsCount = remember(
+                        allCropRecords,
+                        currentPageCategory,
+                        selectedPruningSubTab,
+                        selectedRootstockSubTab,
+                        selectedGenevaOption
+                    ) {
+                        if (!isCurrentPageCropTab) {
+                            0
+                        } else {
+                            allCropRecords.count { record ->
+                                if (!record.serviceType.equals(currentPageCategory, ignoreCase = true)) return@count false
+                                when {
+                                    currentPageCategory.equals("Pruning", ignoreCase = true) ->
+                                        record.plantVariety.equals(selectedPruningSubTab, ignoreCase = true)
+                                    currentPageCategory.equals("Rootstocks", ignoreCase = true) -> {
+                                        val genevaOption = selectedGenevaOption
+                                        if (selectedRootstockSubTab.startsWith("Geneva") && genevaOption != null) {
+                                            record.rootstock.contains(genevaOption, ignoreCase = true)
+                                        } else {
+                                            record.rootstock.contains(selectedRootstockSubTab, ignoreCase = true)
+                                        }
+                                    }
+                                    else -> true
+                                }
+                            }
+                        }
+                    }
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = isDark,
                         isAmoled = isAmoled,
@@ -1302,38 +1344,6 @@ fun AgriCropMainScreen(
                                                             modifier = Modifier.fillMaxSize()
                                                         )
                                                     } else {
-                                                        val density = LocalDensity.current
-                                                        var pageFloatingControlsHeightPx by remember { mutableIntStateOf(0) }
-                                                        val pageFloatingControlsHeightDp = with(density) { pageFloatingControlsHeightPx.toDp() }
-                                                        val editingRecordId by viewModel.editingRecordId.collectAsState()
-                                                        val isEditingCurrentRecord = editingRecordId != null
-                                                        val allCropRecords by viewModel.allRecords.collectAsState(initial = emptyList())
-                                                        val pageRecordsCount = remember(
-                                                            allCropRecords,
-                                                            tabCategory,
-                                                            selectedPruningSubTab,
-                                                            selectedRootstockSubTab,
-                                                            selectedGenevaOption
-                                                        ) {
-                                                            allCropRecords.count { record ->
-                                                                if (!record.serviceType.equals(tabCategory, ignoreCase = true)) return@count false
-                                                                when {
-                                                                    tabCategory.equals("Pruning", ignoreCase = true) ->
-                                                                        record.plantVariety.equals(selectedPruningSubTab, ignoreCase = true)
-                                                                    tabCategory.equals("Rootstocks", ignoreCase = true) -> {
-                                                                        val genevaOption = selectedGenevaOption
-                                                                        if (selectedRootstockSubTab.startsWith("Geneva") && genevaOption != null) {
-                                                                            record.rootstock.contains(genevaOption, ignoreCase = true)
-                                                                        } else {
-                                                                            record.rootstock.contains(selectedRootstockSubTab, ignoreCase = true)
-                                                                        }
-                                                                    }
-                                                                    else -> true
-                                                                }
-                                                            }
-                                                        }
-                                                        val pageAccentColor = sectionAccentColor
-
                                                         Box(modifier = Modifier.fillMaxSize()) {
                                                             AnimatedContent(
                                                                 targetState = viewMode,
@@ -1351,7 +1361,7 @@ fun AgriCropMainScreen(
                                                                         hazeState = hazeState,
                                                                         lazyListState = formListState,
                                                                         showFloatingTabs = false,
-                                                                        externalFloatingControlsHeightDp = pageFloatingControlsHeightDp
+                                                                        externalFloatingControlsHeightDp = floatingControlsClearanceDp
                                                                     )
                                                                     else -> {
                                                                         com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
@@ -1362,52 +1372,9 @@ fun AgriCropMainScreen(
                                                                             listState = recordsListState,
                                                                             onOpenVarietyQuantity = onOpenVarietyQuantity,
                                                                             showFloatingTabs = false,
-                                                                            externalFloatingControlsHeightDp = pageFloatingControlsHeightDp
+                                                                            externalFloatingControlsHeightDp = floatingControlsClearanceDp
                                                                         )
                                                                     }
-                                                                }
-                                                            }
-
-                                                            Column(
-                                                                modifier = Modifier
-                                                                    .align(Alignment.TopCenter)
-                                                                    .fillMaxWidth()
-                                                                    .padding(
-                                                                        start = 16.dp,
-                                                                        end = 16.dp,
-                                                                        top = rememberScrollUnderHeaderTopPadding(extraPadding = 72.dp)
-                                                                    )
-                                                                    .onSizeChanged { pageFloatingControlsHeightPx = it.height },
-                                                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                                                            ) {
-                                                                AgriSegmentedControl(
-                                                                    selectedMode = viewMode,
-                                                                    onModeSelected = { viewModel.setViewMode(it) },
-                                                                    hazeState = hazeState,
-                                                                    newEntryLabel = if (isEditingCurrentRecord) "Edit Entry" else "New Entry",
-                                                                    recordsLabel = "Records ($pageRecordsCount)",
-                                                                    accentColor = pageAccentColor,
-                                                                    modifier = Modifier.fillMaxWidth()
-                                                                )
-                                                                if (tabCategory.equals("Pruning", ignoreCase = true)) {
-                                                                    PruningSubTabs(
-                                                                        selectedSubTab = selectedPruningSubTab,
-                                                                        onSelectSubTab = { viewModel.selectPruningSubTab(it) },
-                                                                        accentColor = pageAccentColor,
-                                                                        hazeState = hazeState,
-                                                                        modifier = Modifier.fillMaxWidth()
-                                                                    )
-                                                                } else if (tabCategory.equals("Rootstocks", ignoreCase = true)) {
-                                                                    RootstockSubTabs(
-                                                                        selectedSubTab = selectedRootstockSubTab,
-                                                                        selectedGenevaOption = selectedGenevaOption,
-                                                                        onSelectSubTab = { subTab, genevaOpt ->
-                                                                            viewModel.selectRootstockSubTab(subTab, genevaOpt)
-                                                                        },
-                                                                        accentColor = pageAccentColor,
-                                                                        hazeState = hazeState,
-                                                                        modifier = Modifier.fillMaxWidth()
-                                                                    )
                                                                 }
                                                             }
                                                         }
@@ -1420,13 +1387,60 @@ fun AgriCropMainScreen(
                             }
                         }
 
-                            if (isMainChromeVisible) {
-                            // Floating Top Header with Progressive Scrim — composed AFTER scrolling content so
-                            // both Compose draw order and glass layering order always keep it on top.
-                            AgriHeader(
-                                title = displayHeaderTitle,
-                                isScrolling = isHeaderBlurActive,
-                                scrollOffset = 0f,
+                            if (isMainChromeVisible || floatingRefreshOverlay.entries.isNotEmpty()) {
+                                com.wexpa.liquidglass.GlassOverlay {
+                                    if (isMainChromeVisible && isCurrentPageCropTab) {
+                                        Column(
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    start = 16.dp,
+                                                    end = 16.dp,
+                                                    top = rememberScrollUnderHeaderTopPadding(extraPadding = 72.dp)
+                                                )
+                                                .zIndex(15f)
+                                                .onSizeChanged { floatingControlsHeightPx = it.height },
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            AgriSegmentedControl(
+                                                selectedMode = viewMode,
+                                                onModeSelected = { viewModel.setViewMode(it) },
+                                                hazeState = hazeState,
+                                                newEntryLabel = if (isEditingCurrentRecord) "Edit Entry" else "New Entry",
+                                                recordsLabel = "Records ($currentPageRecordsCount)",
+                                                accentColor = sectionAccentColor,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            if (currentPageCategory.equals("Pruning", ignoreCase = true)) {
+                                                PruningSubTabs(
+                                                    selectedSubTab = selectedPruningSubTab,
+                                                    onSelectSubTab = { viewModel.selectPruningSubTab(it) },
+                                                    accentColor = sectionAccentColor,
+                                                    hazeState = hazeState,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            } else if (currentPageCategory.equals("Rootstocks", ignoreCase = true)) {
+                                                RootstockSubTabs(
+                                                    selectedSubTab = selectedRootstockSubTab,
+                                                    selectedGenevaOption = selectedGenevaOption,
+                                                    onSelectSubTab = { subTab, genevaOpt ->
+                                                        viewModel.selectRootstockSubTab(subTab, genevaOpt)
+                                                    },
+                                                    accentColor = sectionAccentColor,
+                                                    hazeState = hazeState,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (isMainChromeVisible) {
+                                    // Floating Top Header with Progressive Scrim — composed AFTER scrolling content so
+                                    // both Compose draw order and glass layering order always keep it on top.
+                                    AgriHeader(
+                                        title = displayHeaderTitle,
+                                        isScrolling = isHeaderBlurActive,
+                                        scrollOffset = 0f,
                                 themeMode = themeMode,
                                 accentColor = sectionAccentColor,
                                 selectedColorHex = effectiveAccentHex,
@@ -1533,21 +1547,23 @@ fun AgriCropMainScreen(
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .zIndex(20f)
-                            )
-                            }
+                                    )
+                                    }
 
-                            if (floatingRefreshOverlay.entries.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .zIndex(100f)
-                                ) {
-                                    floatingRefreshOverlay.entries.forEach { entry ->
-                                        com.example.ui.components.FloatingLeafRefreshIndicator(
-                                            state = entry.state,
-                                            isRefreshing = entry.isRefreshing,
-                                            modifier = Modifier.align(Alignment.TopCenter)
-                                        )
+                                    if (floatingRefreshOverlay.entries.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .zIndex(100f)
+                                        ) {
+                                            floatingRefreshOverlay.entries.forEach { entry ->
+                                                com.example.ui.components.FloatingLeafRefreshIndicator(
+                                                    state = entry.state,
+                                                    isRefreshing = entry.isRefreshing,
+                                                    modifier = Modifier.align(Alignment.TopCenter)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
