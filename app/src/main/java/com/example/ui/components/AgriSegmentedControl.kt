@@ -83,7 +83,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.wexpa.liquidglass.GlassTabBar
-import com.wexpa.liquidglass.GlassTabBarStyle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -181,17 +180,42 @@ fun LiquidGlassSegmentedSwitcher(
     val isAmoled = isAppInAmoledMode()
 
     val isMaterialLook = MaterialLookPreference.enabled
-    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
-    val activeTextColor = if (isMaterialLook) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val useGlassLabels = !isMaterialLook &&
+        LiquidGlassPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
+        isGlassSupported()
+    val glassLabelColors = if (useGlassLabels) {
+        val styleForLabels = remember(isDark, isAmoled, barHeight, accentColor) {
+            navGlassTabBarStyle(
+                isDark = isDark,
+                isAmoled = isAmoled,
+                accent = accentColor,
+                height = barHeight,
+                contentPadding = 4.dp,
+                pillInset = 2.dp,
+            )
+        }
+        rememberNavGlassLabelColors(
+            accent = accentColor,
+            style = styleForLabels,
+            isDark = isDark,
+            isAmoled = isAmoled,
+        )
     } else {
-        adaptiveGlassPillAccent(
+        null
+    }
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
+    val activeTextColor = when {
+        isMaterialLook -> MaterialTheme.colorScheme.onPrimaryContainer
+        glassLabelColors != null -> glassLabelColors.selected
+        else -> adaptiveGlassPillAccent(
             accent = accentColor,
             isDarkOrAmoled = isDark || isAmoled
         )
     }
     val inactiveTextColor = when {
         isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
+        glassLabelColors != null -> glassLabelColors.unselected
         isDark || isAmoled -> Color(0xFFF8FAFC).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.78f, visLevel))
         else -> Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.82f, visLevel))
     }
@@ -375,22 +399,21 @@ internal fun RealGlassPillBar(
         val currentAllowRetapIndex by rememberUpdatedState(allowRetapIndex)
         var lastRetapHandledMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
         val tabBarStyle = remember(isDark, isAmoled, barHeight, accentColor) {
-            val base = GlassTabBarStyle.Calm(dark = isDark || isAmoled)
-            base.copy(
-                bar = com.wexpa.liquidglass.GlassStyle.Clear.copy(
-                    tint = Color.Transparent
-                ),
-                pill = base.pill.copy(
-                    tint = adaptiveGlassPillAccent(
-                        accent = accentColor,
-                        isDarkOrAmoled = isDark || isAmoled
-                    ).copy(alpha = 0.20f)
-                ),
+            navGlassTabBarStyle(
+                isDark = isDark,
+                isAmoled = isAmoled,
+                accent = accentColor,
                 height = barHeight,
                 contentPadding = 4.dp,
-                pillInset = 2.dp
+                pillInset = 2.dp,
             )
         }
+        val labelColors = rememberNavGlassLabelColors(
+            accent = accentColor,
+            style = tabBarStyle,
+            isDark = isDark,
+            isAmoled = isAmoled,
+        )
         val retapModifier = if (allowRetapIndex != null) {
             Modifier.pointerInput(itemCount, isRtl, allowRetapIndex) {
                 val touchSlop = viewConfiguration.touchSlop
@@ -481,7 +504,13 @@ internal fun RealGlassPillBar(
                         .testTag(tag),
                     contentAlignment = Alignment.Center
                 ) {
-                    tabContent(index, isSelected, 1f)
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides (
+                            if (isSelected) labelColors.selected else labelColors.unselected
+                        )
+                    ) {
+                        tabContent(index, isSelected, 1f)
+                    }
                 }
             }
         }

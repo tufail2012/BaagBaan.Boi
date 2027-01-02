@@ -83,7 +83,6 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NavIndicatorStyle
 import com.wexpa.liquidglass.GlassTabBar
-import com.wexpa.liquidglass.GlassTabBarStyle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -197,17 +196,28 @@ fun AgriBottomNav(
     if (navGlassEnabled && indicatorStyle == NavIndicatorStyle.PILL) {
         val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
         val uniformFontWeight = com.example.ui.theme.boostTextWeight(FontWeight.Medium, navVis)
+        val liveGlassSelectedIndex by remember(pagerState, selectedIndex, n) {
+            derivedStateOf {
+                if (pagerState != null && pagerState.isScrollInProgress) {
+                    pagerState.targetPage.coerceIn(0, n - 1)
+                } else {
+                    selectedIndex
+                }
+            }
+        }
         val tabBarStyle = remember(isDark, isAmoled, resolvedAccent) {
-            val base = GlassTabBarStyle.Calm(dark = isDark || isAmoled)
-            base.copy(
-                bar = com.wexpa.liquidglass.GlassStyle.Clear.copy(
-                    tint = Color.Transparent
-                ),
-                pill = base.pill.copy(
-                    tint = resolvedAccent.copy(alpha = 0.20f)
-                )
+            navGlassTabBarStyle(
+                isDark = isDark,
+                isAmoled = isAmoled,
+                accent = resolvedAccent,
             )
         }
+        val labelColors = rememberNavGlassLabelColors(
+            accent = resolvedAccent,
+            style = tabBarStyle,
+            isDark = isDark,
+            isAmoled = isAmoled,
+        )
         Box(
             modifier = modifier
                 .windowInsetsPadding(navBarInsets)
@@ -217,7 +227,7 @@ fun AgriBottomNav(
         ) {
             GlassTabBar(
                 itemCount = n,
-                selectedIndex = selectedIndex,
+                selectedIndex = liveGlassSelectedIndex,
                 onSelected = { idx ->
                     val safeIdx = idx.coerceIn(0, n - 1)
                     if (safeIdx != currentSelectedIndex) {
@@ -232,7 +242,7 @@ fun AgriBottomNav(
                 motionEnabled = !skipMotion
             ) { index, isSelected ->
                 val item = navItems[index]
-                val tint = if (isSelected) selectedTabColor else unselectedColor
+                val tint = if (isSelected) labelColors.selected else labelColors.unselected
                 Column(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -967,6 +967,16 @@ fun AgriCropMainScreen(
                 var navRiseTarget by remember { mutableIntStateOf(-1) }
                 var navRiseTick by remember { mutableIntStateOf(0) }
 
+                // Keep selectedService responsive as user swipes across pages (scrollToPage guard prevents jumps)
+                LaunchedEffect(pagerState.currentPage) {
+                    if (animatingNavTargetPage == -1 && pagerState.currentPage in mainTabs.indices) {
+                        val targetCategory = mainTabs[pagerState.currentPage]
+                        if (!selectedService.equals(targetCategory, ignoreCase = true)) {
+                            viewModel.selectServiceCategory(targetCategory)
+                        }
+                    }
+                }
+
                 // Synchronize tab when user finishes swiping to a new page
                 LaunchedEffect(pagerState.settledPage, pagerState.isScrollInProgress) {
                     if (!pagerState.isScrollInProgress && animatingNavTargetPage == -1 && pagerState.settledPage in mainTabs.indices) {
