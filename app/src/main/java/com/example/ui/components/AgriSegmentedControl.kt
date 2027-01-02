@@ -374,8 +374,18 @@ internal fun RealGlassPillBar(
         val currentOnSelect by rememberUpdatedState(onSelect)
         val currentAllowRetapIndex by rememberUpdatedState(allowRetapIndex)
         var lastRetapHandledMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-        val tabBarStyle = remember(isDark, isAmoled, barHeight) {
-            GlassTabBarStyle.Calm(dark = isDark || isAmoled).copy(
+        val tabBarStyle = remember(isDark, isAmoled, barHeight, accentColor) {
+            val base = GlassTabBarStyle.Calm(dark = isDark || isAmoled)
+            base.copy(
+                bar = com.wexpa.liquidglass.GlassStyle.Clear.copy(
+                    tint = Color.Transparent
+                ),
+                pill = base.pill.copy(
+                    tint = adaptiveGlassPillAccent(
+                        accent = accentColor,
+                        isDarkOrAmoled = isDark || isAmoled
+                    ).copy(alpha = 0.20f)
+                ),
                 height = barHeight,
                 contentPadding = 4.dp,
                 pillInset = 2.dp

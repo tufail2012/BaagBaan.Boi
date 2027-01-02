@@ -386,18 +386,30 @@ class MainActivity : FragmentActivity() {
                                             }
                                         )
                                 ) {
-                                    AgriCropMainScreen(
-                                        viewModel = cropViewModel,
-                                        attendanceViewModel = attendanceViewModel,
-                                        notificationViewModel = notificationViewModel,
-                                        appLockManager = appLockManager,
-                                        payFlowViewModel = payFlowViewModel
-                                    )
-                                    com.example.ui.components.AmbientScreenEffectOverlay(
-                                        effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
-                                        intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
-                                        isDark = effectiveIsDark
-                                    )
+                                    val mainScreenContent: @Composable () -> Unit = {
+                                        AgriCropMainScreen(
+                                            viewModel = cropViewModel,
+                                            attendanceViewModel = attendanceViewModel,
+                                            notificationViewModel = notificationViewModel,
+                                            appLockManager = appLockManager,
+                                            payFlowViewModel = payFlowViewModel
+                                        )
+                                        com.example.ui.components.AmbientScreenEffectOverlay(
+                                            effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
+                                            intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
+                                            isDark = effectiveIsDark
+                                        )
+                                    }
+                                    if (realGlassActive) {
+                                        com.wexpa.liquidglass.LiquidGlassTheme(
+                                            dark = effectiveIsDark || effectiveIsAmoled,
+                                            background = rootBgColor
+                                        ) {
+                                            mainScreenContent()
+                                        }
+                                    } else {
+                                        mainScreenContent()
+                                    }
                                 }
                                 com.example.ui.components.InWindowDialogOverlayHost(
                                     hostState = inWindowDialogHost,
@@ -437,16 +449,7 @@ class MainActivity : FragmentActivity() {
                             }
                             }
                         }
-                        if (realGlassActive) {
-                            com.wexpa.liquidglass.LiquidGlassTheme(
-                                dark = effectiveIsDark || effectiveIsAmoled,
-                                background = rootBgColor
-                            ) {
-                                rootHostContent()
-                            }
-                        } else {
-                            rootHostContent()
-                        }
+                        rootHostContent()
                     }
                 }
             }
