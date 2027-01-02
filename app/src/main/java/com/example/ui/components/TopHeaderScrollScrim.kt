@@ -45,7 +45,7 @@ fun rememberScrollUnderHeaderTopPadding(extraPadding: Dp = 68.dp): Dp {
     return statusBarTop + extraPadding
 }
 
-private val FADE_RUN = 36.dp
+private val FADE_RUN = 16.dp
 
 /**
  * Reusable Global Top Header Scroll Scrim.
@@ -143,18 +143,20 @@ fun TopHeaderScrollScrim(
             .height(height)
             .then(
                 if (useProgressiveBlur && effectiveHazeState != null && scrimAlpha > 0.001f) {
-                    val pureBlurStyle = HazeBlurStyle {
-                        backgroundColor(Color.Transparent)
-                        blurRadius(18.dp)
-                        colorEffects(emptyList())
-                        noiseFactor(0f)
-                        progressive(
-                            HazeProgressive.verticalGradient(
-                                easing = EaseOutCubic,
-                                startIntensity = 1f * scrimAlpha,
-                                endIntensity = 0f
+                    val pureBlurStyle = remember(scrimAlpha) {
+                        HazeBlurStyle {
+                            backgroundColor(Color.Transparent)
+                            blurRadius(18.dp)
+                            colorEffects(emptyList())
+                            noiseFactor(0f)
+                            progressive(
+                                HazeProgressive.verticalGradient(
+                                    easing = EaseOutCubic,
+                                    startIntensity = 1f * scrimAlpha,
+                                    endIntensity = 0f
+                                )
                             )
-                        )
+                        }
                     }
                     Modifier.hazeBlur(
                         input = HazeInput.Sources(effectiveHazeState),

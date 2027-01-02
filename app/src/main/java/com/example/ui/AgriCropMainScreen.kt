@@ -1365,7 +1365,7 @@ fun AgriCropMainScreen(
                                                                     .padding(
                                                                         start = 16.dp,
                                                                         end = 16.dp,
-                                                                        top = rememberScrollUnderHeaderTopPadding()
+                                                                        top = rememberScrollUnderHeaderTopPadding(extraPadding = 72.dp)
                                                                     )
                                                                     .onSizeChanged { pageFloatingControlsHeightPx = it.height },
                                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
