@@ -1367,7 +1367,14 @@ fun AgriCropMainScreen(
                                                                         end = 16.dp,
                                                                         top = rememberScrollUnderHeaderTopPadding()
                                                                     )
-                                                                    .onSizeChanged { pageFloatingControlsHeightPx = it.height },
+                                                                    .onSizeChanged { pageFloatingControlsHeightPx = it.height }
+                                                                    .then(
+                                                                        if (com.example.ui.theme.MaterialLookPreference.enabled || com.example.ui.theme.isRealGlassActive()) {
+                                                                            Modifier.hazeSource(state = hazeState, zIndex = 2f)
+                                                                        } else {
+                                                                            Modifier
+                                                                        }
+                                                                    ),
                                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                                             ) {
                                                                 AgriSegmentedControl(
