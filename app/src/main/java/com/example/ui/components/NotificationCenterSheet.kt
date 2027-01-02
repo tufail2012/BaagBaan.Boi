@@ -347,9 +347,9 @@ fun NotificationCenterSheet(
     val notifIsDark = isAppInDarkMode()
     val notifIsAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
-    val isMenusGlassActive = LiquidGlassPreference.enabled &&
+    val isNotifGlassActive = LiquidGlassPreference.enabled &&
         !isMaterialLook &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS) &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NOTIFICATION_CENTER) &&
         isGlassSupported()
 
     val sheetBaseBg = when {
@@ -367,7 +367,8 @@ fun NotificationCenterSheet(
         onDismissRequest = onDismiss,
         showDragHandle = false,
         applyNavigationBarsPadding = false,
-        fallbackContainerColor = sheetBaseBg
+        fallbackContainerColor = sheetBaseBg,
+        area = LiquidGlassArea.NOTIFICATION_CENTER
     ) {
         Box(
             modifier = Modifier
@@ -376,7 +377,7 @@ fun NotificationCenterSheet(
                 .iosSheetUpwardRubberBand()
                 .clip(sheetShape)
                 .then(
-                    if (!isMenusGlassActive) {
+                    if (!isNotifGlassActive) {
                         Modifier
                             .background(sheetBaseBg, sheetShape)
                             .border(
@@ -707,7 +708,7 @@ fun NotificationCenterSheet(
                             count = unreadCount,
                             accent = MaterialTheme.colorScheme.primary,
                             selected = selectedFilterTab == FILTER_UNREAD,
-                                                        isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isNotifGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             pulseDot = unreadCount > 0,
@@ -724,7 +725,7 @@ fun NotificationCenterSheet(
                             count = bookingCount,
                             accent = EmeraldAccent,
                             selected = selectedFilterTab == FILTER_BOOKINGS,
-                                                        isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isNotifGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -740,7 +741,7 @@ fun NotificationCenterSheet(
                             count = reminderCount,
                             accent = AmberAccent,
                             selected = selectedFilterTab == FILTER_REMINDERS,
-                                                        isGlassMode = isMenusGlassActive,
+                                                        isGlassMode = isNotifGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -768,7 +769,7 @@ fun NotificationCenterSheet(
                         Surface(
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
-                            } else if (isMenusGlassActive) {
+                            } else if (isNotifGlassActive) {
                                 when {
                                     notifIsAmoled -> Color(0xFF14171F).copy(alpha = 0.56f)
                                     notifIsDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.52f)
@@ -783,8 +784,8 @@ fun NotificationCenterSheet(
                             },
                             shape = CircleShape,
                             border = if (isSelected) null else BorderStroke(
-                                width = if (isMenusGlassActive) 0.85.dp else 1.dp,
-                                color = if (isMenusGlassActive) {
+                                width = if (isNotifGlassActive) 0.85.dp else 1.dp,
+                                color = if (isNotifGlassActive) {
                                     Color.White.copy(alpha = if (notifIsDark || notifIsAmoled) 0.18f else 0.70f)
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (notifIsDark) 0.35f else 0.55f)
@@ -913,7 +914,7 @@ fun NotificationCenterSheet(
                                         notification = notification,
                                         nowMillis = nowMillis,
                                         isExpanded = isExpanded,
-                                                                                isGlassMode = isMenusGlassActive,
+                                                                                isGlassMode = isNotifGlassActive,
                                         isDark = notifIsDark,
                                         isAmoled = notifIsAmoled,
                                         onToggleExpand = {

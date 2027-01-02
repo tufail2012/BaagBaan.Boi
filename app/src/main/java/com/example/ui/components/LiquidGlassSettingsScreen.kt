@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Style
@@ -403,7 +404,7 @@ fun LiquidGlassSettingsScreen(
                         color = labelColor,
                     )
                     Text(
-                        text = "${LiquidGlassSettings.blurRadius.roundToInt()}%",
+                        text = "${LiquidGlassSettings.blurRadius.coerceIn(0f, 24f).roundToInt()} dp",
                         style = MaterialTheme.typography.titleMedium,
                         color = secondaryLabelColor,
                         modifier = Modifier.testTag("liquid_glass_blur_strength_value"),
@@ -413,11 +414,11 @@ fun LiquidGlassSettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GlassSlider(
-                    value = LiquidGlassSettings.blurRadius,
+                    value = LiquidGlassSettings.blurRadius.coerceIn(0f, 24f),
                     onValueChange = { newVal ->
                         LiquidGlassSettings.setBlurRadius(context, newVal)
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..24f,
                     activeColor = accentColor,
                     inactiveColor = separatorColor,
                     modifier = Modifier
@@ -500,18 +501,21 @@ fun LiquidGlassSettingsScreen(
                         scopePrefs.recordsCardsEnabled &&
                         scopePrefs.dashboardAndToolsEnabled &&
                         scopePrefs.menusAndDialogsEnabled &&
+                        scopePrefs.notificationCenterEnabled &&
                         scopePrefs.controlsAndSlidersEnabled &&
                         scopePrefs.newEntryFormsEnabled
                     val isNavOnlyPreset = scopePrefs.navAndHeaderEnabled &&
                         !scopePrefs.recordsCardsEnabled &&
                         !scopePrefs.dashboardAndToolsEnabled &&
                         !scopePrefs.menusAndDialogsEnabled &&
+                        !scopePrefs.notificationCenterEnabled &&
                         !scopePrefs.controlsAndSlidersEnabled &&
                         !scopePrefs.newEntryFormsEnabled
                     val isBalancedPreset = scopePrefs.navAndHeaderEnabled &&
                         scopePrefs.recordsCardsEnabled &&
                         scopePrefs.dashboardAndToolsEnabled &&
                         scopePrefs.menusAndDialogsEnabled &&
+                        scopePrefs.notificationCenterEnabled &&
                         scopePrefs.controlsAndSlidersEnabled &&
                         !scopePrefs.newEntryFormsEnabled
 
@@ -543,6 +547,157 @@ fun LiquidGlassSettingsScreen(
                                 }
                             },
                         )
+                    }
+
+                    // 3b. Dedicated per-area Blur Controller
+                    val blurAreas = remember {
+                        listOf(
+                            LiquidGlassArea.NAV_AND_HEADER to "Navigation & Header",
+                            LiquidGlassArea.RECORDS_AND_CARDS to "Farmer Screen & Records",
+                            LiquidGlassArea.MENUS_AND_DIALOGS to "Pop-up & Drop-down Menus",
+                            LiquidGlassArea.NOTIFICATION_CENTER to "Notification Center",
+                            LiquidGlassArea.DASHBOARD_AND_TOOLS to "Dashboard & Tools",
+                            LiquidGlassArea.NEW_ENTRY_FORMS to "New Entry Forms",
+                            LiquidGlassArea.CONTROLS_AND_SLIDERS to "Switches & Sliders",
+                        )
+                    }
+                    val blurHaptics = rememberHaptics()
+                    val hasCustomAreaBlur = blurAreas.any { (area, _) ->
+                        scopePrefs.getAreaBlurOverrideDp(area) >= 0f
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, top = 16.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Blur Controller",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = secondaryLabelColor,
+                        )
+                        val resetShape = RoundedCornerShape(percent = 50)
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(resetShape)
+                                .background(
+                                    color = if (hasCustomAreaBlur) {
+                                        accentColor.copy(alpha = if (isDark) 0.20f else 0.12f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    shape = resetShape
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (hasCustomAreaBlur) {
+                                        accentColor.copy(alpha = if (isDark) 0.55f else 0.45f)
+                                    } else {
+                                        separatorColor.copy(alpha = 0.55f)
+                                    },
+                                    shape = resetShape
+                                )
+                                .clickable(enabled = hasCustomAreaBlur) {
+                                    blurHaptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                    scopePrefs.resetAllAreaBlurs(context)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                .testTag("blur_controller_reset_button"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Reset",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasCustomAreaBlur) accentColor else secondaryLabelColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
+                        blurAreas.forEachIndexed { index, (area, areaLabel) ->
+                            val overrideDp = scopePrefs.getAreaBlurOverrideDp(area)
+                            val isAuto = overrideDp < 0f
+                            val sliderValue = if (isAuto) {
+                                LiquidGlassSettings.blurRadius.coerceIn(0f, 24f)
+                            } else {
+                                overrideDp.coerceIn(0f, 24f)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = areaLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = labelColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    val badgeShape = RoundedCornerShape(percent = 50)
+                                    Box(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(badgeShape)
+                                            .background(
+                                                color = if (isAuto) {
+                                                    separatorColor.copy(alpha = 0.25f)
+                                                } else {
+                                                    accentColor.copy(alpha = if (isDark) 0.22f else 0.14f)
+                                                },
+                                                shape = badgeShape
+                                            )
+                                            .clickable(enabled = !isAuto) {
+                                                blurHaptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                                scopePrefs.setAreaBlurOverrideDp(
+                                                    context,
+                                                    area,
+                                                    LiquidGlassScopePreferences.AUTO_BLUR_DP
+                                                )
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                                            .testTag("blur_controller_badge_${area.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = if (isAuto) "Auto" else "${overrideDp.roundToInt()} dp",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isAuto) secondaryLabelColor else accentColor,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                GlassSlider(
+                                    value = sliderValue,
+                                    onValueChange = { newVal ->
+                                        scopePrefs.setAreaBlurOverrideDp(context, area, newVal)
+                                    },
+                                    valueRange = 0f..24f,
+                                    activeColor = accentColor,
+                                    inactiveColor = separatorColor,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("blur_controller_slider_${area.name.lowercase()}"),
+                                )
+                            }
+                            if (index < blurAreas.lastIndex) {
+                                SettingsRowDivider(separatorColor = separatorColor)
+                            }
+                        }
                     }
 
                     // 4. Dedicated "Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
@@ -719,6 +874,29 @@ fun LiquidGlassSettingsScreen(
                                     { scopePrefs.setMenusAndDialogsEnabled(context, it) },
                                     "Popups & Menus Liquid Glass",
                                     "lg_scope_toggle_menus",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.Notifications,
+                            title = "Notification Center",
+                            subtitle = "Notification sheet and alert cards.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setNotificationCenterEnabled(context, !scopePrefs.notificationCenterEnabled)
+                            },
+                            testTag = "row_lg_scope_notification_center",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.notificationCenterEnabled,
+                                    { scopePrefs.setNotificationCenterEnabled(context, it) },
+                                    "Notification Center Liquid Glass",
+                                    "lg_scope_toggle_notification_center",
                                 )
                             },
                         )
@@ -1222,9 +1400,9 @@ fun LiquidGlassSettingsScreen(
                 GlassValueDialog(
                     title = "Blur radius",
                     subtitle = "Gaussian blur strength in density-independent pixels",
-                    initialDisplayValue = LiquidGlassSettings.blurRadius.roundToInt().toFloat(),
+                    initialDisplayValue = LiquidGlassSettings.blurRadius.coerceIn(0f, 24f).roundToInt().toFloat(),
                     defaultDisplayValue = LiquidGlassSettings.DEFAULT_BLUR_RADIUS.roundToInt().toFloat(),
-                    valueRange = 0f..100f,
+                    valueRange = 0f..24f,
                     step = 1f,
                     unitSuffix = " dp",
                     cardFill = cardFill,

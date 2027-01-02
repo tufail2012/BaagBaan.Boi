@@ -113,6 +113,7 @@ fun LiquidGlassBottomSheet(
     showDragHandle: Boolean = true,
     fallbackContainerColor: Color? = null,
     applyNavigationBarsPadding: Boolean = true,
+    area: LiquidGlassArea = LiquidGlassArea.MENUS_AND_DIALOGS,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inWindowHost = LocalInWindowDialogHost.current
@@ -122,7 +123,7 @@ fun LiquidGlassBottomSheet(
     val useLiquidSheet = isGlassSupported() &&
         LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS) &&
+        LiquidGlassScopePreferences.isEnabled(area) &&
         inWindowHost != null &&
         inWindowGlassHostAvailable &&
         !isAlreadyInSeparateWindow
@@ -145,6 +146,7 @@ fun LiquidGlassBottomSheet(
         val currentContent by rememberUpdatedState(content)
         val currentSkipAnim by rememberUpdatedState(skipSheetAnim)
         val currentApplyNavBarsPadding by rememberUpdatedState(applyNavigationBarsPadding)
+        val currentArea by rememberUpdatedState(area)
 
         val sheetId = remember { UUID.randomUUID().toString() }
         val progress = remember { Animatable(if (skipSheetAnim) 1f else 0f) }
@@ -274,17 +276,28 @@ fun LiquidGlassBottomSheet(
                             }
                             .imePadding()
                             .then(
-                                if (sheetHeightPx > 0f && progress.value > 0.02f) {
-                                    Modifier.navLiquidGlass(
-                                        shape = topSheetShape,
-                                        isMenu = false,
-                                        area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                                        isSheet = true
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(topSheetShape)
-                                        .background(resolvedFallbackBg, topSheetShape)
+                                when {
+                                    sheetHeightPx > 0f && progress.value >= 0.96f && dragOffsetY.value <= 1f -> {
+                                        Modifier.navLiquidGlass(
+                                            shape = topSheetShape,
+                                            isMenu = true,
+                                            area = currentArea,
+                                            isSheet = false
+                                        )
+                                    }
+                                    sheetHeightPx > 0f && progress.value > 0.02f -> {
+                                        Modifier.navLiquidGlass(
+                                            shape = topSheetShape,
+                                            isMenu = false,
+                                            area = currentArea,
+                                            isSheet = true
+                                        )
+                                    }
+                                    else -> {
+                                        Modifier
+                                            .clip(topSheetShape)
+                                            .background(resolvedFallbackBg, topSheetShape)
+                                    }
                                 }
                             )
                             .clickable(

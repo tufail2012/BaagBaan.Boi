@@ -234,21 +234,38 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 area == LiquidGlassArea.NEW_ENTRY_FORMS ||
                 area == LiquidGlassArea.DASHBOARD_AND_TOOLS
             )
-        val effectiveTintAlpha = when {
-            clarity < 0f -> {
-                val frostT = -clarity
-                (config.surfaceOpacity + frostT * 0.36f).coerceIn(0f, 0.72f)
-            }
-            clarity > 0f -> {
-                val clearFactor = (1f - clarity * 0.78f).coerceIn(0.18f, 1f)
-                (config.surfaceOpacity * clearFactor).coerceIn(0f, 0.85f)
-            }
-            else -> config.surfaceOpacity.coerceIn(0f, 0.85f)
+        val isFloatingChrome = !isMenu && !isCardOrForm
+        val areaBlurOverride = com.example.ui.theme.LiquidGlassScopePreferences.getAreaBlurOverrideDp(area)
+        val rawGlobalBlur = config.blurRadius.coerceIn(0f, 24f)
+        val defaultTierBlur = when {
+            isMenu || area == LiquidGlassArea.NOTIFICATION_CENTER -> 1.5f
+            isCardOrForm -> 1.25f
+            else -> 1.0f
         }
+        val globalScaledBlur = if (rawGlobalBlur <= 3.0f) {
+            (rawGlobalBlur / 3.0f) * defaultTierBlur
+        } else {
+            defaultTierBlur + ((rawGlobalBlur - 3.0f) / 21.0f) * (24.0f - defaultTierBlur)
+        }
+        val baseBlurDp = if (areaBlurOverride >= 0f) areaBlurOverride.coerceIn(0f, 24f) else globalScaledBlur
+        val adjustedBlurDp = when {
+            clarity < 0f -> (baseBlurDp + (-clarity) * 10f).coerceIn(0f, 24f)
+            clarity > 0f -> (baseBlurDp * (1f - clarity * 0.72f)).coerceAtLeast(if (baseBlurDp > 0f) 0.35f else 0f)
+            else -> baseBlurDp
+        }
+        val resolvedBlurDp = adjustedBlurDp.dp
+
         val hasExplicitCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
             config.surfaceTintColor != Color.Unspecified &&
             config.surfaceTintColor.alpha > 0f &&
-            effectiveTintAlpha > 0.01f
+            config.surfaceOpacity > 0.01f
+        val hasCustomHighlightColor = com.example.ui.theme.LiquidGlassSettings.highlightColor != 0 &&
+            config.highlightColor != Color.Unspecified &&
+            config.highlightColor.alpha > 0f
+        val customHighlightColor = config.highlightColor
+        val customTintColor = config.surfaceTintColor
+        val highlightScale = (config.highlightOpacity * 1.5f).coerceIn(0f, 1f)
+
         val isInteractiveArea = !isSheet && (
             area == LiquidGlassArea.NAV_AND_HEADER ||
                 area == LiquidGlassArea.CONTROLS_AND_SLIDERS
@@ -257,7 +274,6 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val animationsEnabled = DisplayPreferences.animationsEnabled
         val isReducedMotion = IosMotion.isReducedMotion(context)
         val enablePressedInteraction = isInteractiveArea && animationsEnabled && !isReducedMotion
-        val customTintColor = config.surfaceTintColor
 
         val themeContainer = MaterialTheme.colorScheme.surfaceContainerHigh
         val themePrimaryTint = MaterialTheme.colorScheme.primaryContainer
@@ -274,42 +290,121 @@ internal fun Modifier.opticalFoldLiquidGlass(
             )
         }
 
+        val resolvedTint = when {
+            hasExplicitCustomTint -> {
+                val baseAlpha = (config.surfaceOpacity * 0.60f).coerceIn(0.02f, 0.60f)
+                val frostExtra = if (clarity < 0f) (-clarity) * 0.24f else 0f
+                customTintColor.copy(alpha = (baseAlpha + frostExtra).coerceIn(0.02f, 0.72f))
+            }
+            clarity < 0f || config.surfaceOpacity > 0.18f -> {
+                val opacityExtra = ((config.surfaceOpacity - 0.18f) * 0.65f).coerceAtLeast(0f)
+                val frostExtra = if (clarity < 0f) (-clarity) * 0.24f else 0f
+                val baseMenuAlpha = if (isMenu && !isSheet) {
+                    if (isDarkOrAmoled) (if (isAmoled) 0.10f else 0.06f) else 0.04f
+                } else {
+                    0f
+                }
+                val totalAlpha = (baseMenuAlpha + opacityExtra + frostExtra).coerceIn(0f, 0.65f)
+                val neutralColor = if (isDarkOrAmoled) {
+                    if (isAmoled) Color(0xFF0A0C12) else Color(0xFF141822)
+                } else {
+                    Color.White
+                }
+                neutralColor.copy(alpha = totalAlpha)
+            }
+            isMenu && !isSheet -> {
+                if (isDarkOrAmoled) {
+                    Color.Black.copy(alpha = if (isAmoled) 0.10f else 0.06f)
+                } else {
+                    Color.White.copy(alpha = 0.04f)
+                }
+            }
+            else -> Color.Transparent
+        }
+
+        val resolvedEdgeOutlineColor = when {
+            hasCustomHighlightColor -> customHighlightColor.copy(
+                alpha = (config.highlightOpacity * if (isDarkOrAmoled) 0.70f else 0.90f).coerceIn(0.08f, 1f)
+            )
+            isDarkOrAmoled -> Color.White.copy(alpha = 0.14f)
+            lightDarkEdgesActive -> Color(0xFF0F172A).copy(alpha = if (isFloatingChrome) 0.22f else 0.18f)
+            else -> Color(0xFF0F172A).copy(alpha = 0.10f)
+        }
+
         if (isSheet) {
+            val sheetBlurDp = when {
+                config.glassStyle == GlassStyle.TRANSPARENT -> 0.dp
+                areaBlurOverride >= 0f -> resolvedBlurDp
+                else -> adjustedBlurDp.coerceAtLeast(4f).dp
+            }
             val sheetBaseTint = if (isDarkOrAmoled) {
                 if (isAmoled) Color(0xFF0E1016) else themeContainer
             } else {
                 Color.White
             }
-            val sheetSurfaceTint = if (isDarkOrAmoled) {
-                sheetBaseTint.copy(alpha = if (isAmoled) 0.30f else 0.24f)
-            } else {
-                androidx.compose.ui.graphics.lerp(Color.White, uiColoredBase, 0.14f).copy(alpha = 0.18f)
+            val sheetSurfaceTint = when {
+                config.glassStyle == GlassStyle.TRANSPARENT -> Color.Transparent
+                hasExplicitCustomTint -> {
+                    val baseAlpha = (config.surfaceOpacity * 0.55f).coerceIn(0.02f, 0.55f)
+                    val frostExtra = if (clarity < 0f) (-clarity) * 0.24f else 0f
+                    customTintColor.copy(alpha = (baseAlpha + frostExtra).coerceIn(0.02f, 0.68f))
+                }
+                else -> {
+                    val defaultSheetAlpha = if (isDarkOrAmoled) (if (isAmoled) 0.30f else 0.24f) else 0.18f
+                    val opacityDelta = (config.surfaceOpacity - 0.18f) * 0.65f
+                    val frostExtra = if (clarity < 0f) (-clarity) * 0.24f else 0f
+                    val finalAlpha = (defaultSheetAlpha + opacityDelta + frostExtra).coerceIn(0.04f, 0.72f)
+                    val tintColor = if (isDarkOrAmoled) {
+                        sheetBaseTint
+                    } else {
+                        androidx.compose.ui.graphics.lerp(Color.White, uiColoredBase, 0.14f)
+                    }
+                    tintColor.copy(alpha = finalAlpha)
+                }
             }
-            val sheetBlurStyle = remember(sheetSurfaceTint) {
+            val sheetBlurStyle = remember(
+                sheetBlurDp,
+                sheetSurfaceTint,
+                clarity,
+                config.surfaceOpacity,
+                config.glassStyle,
+                areaBlurOverride
+            ) {
                 HazeBlurStyle {
                     backgroundColor(Color.Transparent)
-                    blurRadius(6.dp)
+                    blurRadius(sheetBlurDp)
                     colorEffects(listOf(HazeColorEffect.tint(sheetSurfaceTint)))
                     noiseFactor(0.0f)
                 }
             }
-            val sheetSheenBrush = remember(isDarkOrAmoled) {
+            val sheenBaseColor = if (hasCustomHighlightColor) customHighlightColor else Color.White
+            val sheetSheenBrush = remember(isDarkOrAmoled, highlightScale, sheenBaseColor) {
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.26f),
+                    0f to sheenBaseColor.copy(alpha = (if (isDarkOrAmoled) 0.16f else 0.26f) * highlightScale),
                     0.32f to Color.Transparent,
-                    1f to Color.White.copy(alpha = if (isDarkOrAmoled) 0.05f else 0.14f)
+                    1f to sheenBaseColor.copy(alpha = (if (isDarkOrAmoled) 0.05f else 0.14f) * highlightScale)
                 )
             }
-            val sheetEdgeBorder = if (lightDarkEdgesActive) {
-                Modifier.border(width = 1.25.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
-            } else {
-                Modifier.border(
+            val sheetEdgeBorder = when {
+                hasCustomHighlightColor -> Modifier.border(
                     width = 1.25.dp,
                     brush = Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.85f),
-                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.10f else 0.30f),
-                            Color.White.copy(alpha = if (isDarkOrAmoled) 0.06f else 0.22f)
+                            customHighlightColor.copy(alpha = (config.highlightOpacity * 0.90f).coerceIn(0.10f, 1f)),
+                            customHighlightColor.copy(alpha = (config.highlightOpacity * 0.30f).coerceIn(0.05f, 0.45f)),
+                            customHighlightColor.copy(alpha = (config.highlightOpacity * 0.20f).coerceIn(0.04f, 0.35f))
+                        )
+                    ),
+                    shape = shape
+                )
+                lightDarkEdgesActive -> Modifier.border(width = 1.25.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
+                else -> Modifier.border(
+                    width = 1.25.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = (if (isDarkOrAmoled) 0.42f else 0.85f) * highlightScale),
+                            Color.White.copy(alpha = (if (isDarkOrAmoled) 0.10f else 0.30f) * highlightScale),
+                            Color.White.copy(alpha = (if (isDarkOrAmoled) 0.06f else 0.22f) * highlightScale)
                         )
                     ),
                     shape = shape
@@ -317,26 +412,94 @@ internal fun Modifier.opticalFoldLiquidGlass(
             }
             return this
                 .clip(shape)
-                .hazeBlur(
-                    input = HazeInput.Sources(activeHazeState),
-                    style = sheetBlurStyle
+                .then(
+                    if (config.glassStyle == GlassStyle.TRANSPARENT) {
+                        Modifier.background(Color.Transparent, shape)
+                    } else {
+                        Modifier.hazeBlur(
+                            input = HazeInput.Sources(activeHazeState),
+                            style = sheetBlurStyle
+                        )
+                    }
                 )
                 .background(sheetSheenBrush, shape)
                 .then(sheetEdgeBorder)
         }
 
+        if (config.glassStyle == GlassStyle.TRANSPARENT) {
+            val transparentRimColor = when {
+                hasCustomHighlightColor -> customHighlightColor.copy(alpha = (config.highlightOpacity * 0.90f).coerceIn(0.10f, 0.95f))
+                lightDarkEdgesActive -> Color(0xFF0F172A).copy(alpha = 0.20f)
+                else -> Color.White.copy(alpha = (if (isDarkOrAmoled) 0.26f else 0.72f) * highlightScale.coerceAtLeast(0.25f))
+            }
+            val transparentBorder = if (lightDarkEdgesActive && !hasCustomHighlightColor) {
+                Modifier.border(width = 0.75.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
+            } else {
+                Modifier.border(width = 0.75.dp, color = transparentRimColor, shape = shape)
+            }
+            return this
+                .clip(shape)
+                .background(Color.Transparent, shape)
+                .then(transparentBorder)
+        }
+
+        if (config.glassStyle == GlassStyle.BLUR) {
+            val blurModeStyle = remember(
+                resolvedBlurDp,
+                resolvedTint,
+                clarity,
+                config.surfaceOpacity,
+                areaBlurOverride
+            ) {
+                HazeBlurStyle {
+                    backgroundColor(Color.Transparent)
+                    blurRadius(resolvedBlurDp)
+                    colorEffects(listOf(HazeColorEffect.tint(resolvedTint)))
+                    noiseFactor(0.0f)
+                }
+            }
+            val blurBorder = if (lightDarkEdgesActive && !hasCustomHighlightColor) {
+                Modifier.border(width = 0.85.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
+            } else {
+                Modifier.border(width = 0.85.dp, color = resolvedEdgeOutlineColor, shape = shape)
+            }
+            return this
+                .clip(shape)
+                .hazeBlur(
+                    input = HazeInput.Sources(activeHazeState),
+                    style = blurModeStyle
+                )
+                .then(blurBorder)
+        }
+
         val resolvedHazeGlassStyle = remember(
             shape,
+            area,
             isSheet,
             isMenu,
             isCardOrForm,
+            isFloatingChrome,
             clarity,
             isDarkOrAmoled,
             isAmoled,
             lightDarkEdgesActive,
             hasExplicitCustomTint,
             customTintColor,
-            effectiveTintAlpha,
+            hasCustomHighlightColor,
+            customHighlightColor,
+            resolvedEdgeOutlineColor,
+            resolvedTint,
+            resolvedBlurDp,
+            areaBlurOverride,
+            config.blurRadius,
+            config.vibrancy,
+            config.lensHeight,
+            config.lensAmount,
+            config.chromaticAberration,
+            config.depthEffect,
+            config.surfaceOpacity,
+            config.highlightOpacity,
+            config.glassStyle,
             enablePressedInteraction,
             themeContainer,
             themePrimaryTint,
@@ -344,39 +507,6 @@ internal fun Modifier.opticalFoldLiquidGlass(
             uiColoredBase
         ) {
             val baseStyle = HazeGlassStyle.clear
-            val isFloatingChrome = !isMenu && !isCardOrForm
-            val frostTintAlpha = if (clarity < 0f) ((-clarity) * 0.22f).coerceIn(0f, 0.22f) else 0f
-            val resolvedTint = when {
-                hasExplicitCustomTint -> {
-                    customTintColor.copy(alpha = (effectiveTintAlpha * 0.35f).coerceIn(0.04f, 0.16f))
-                }
-                clarity < 0f -> {
-                    val baseAlpha = if (isMenu) {
-                        if (isDarkOrAmoled) (if (isAmoled) 0.10f else 0.06f) else 0.04f
-                    } else {
-                        0f
-                    }
-                    val frostColor = if (isDarkOrAmoled) {
-                        if (isAmoled) Color(0xFF0A0C12) else Color(0xFF141822)
-                    } else {
-                        Color.White
-                    }
-                    frostColor.copy(alpha = (baseAlpha + frostTintAlpha).coerceIn(0f, 0.32f))
-                }
-                isMenu -> {
-                    if (isDarkOrAmoled) {
-                        Color.Black.copy(alpha = if (isAmoled) 0.10f else 0.06f)
-                    } else {
-                        Color.White.copy(alpha = 0.04f)
-                    }
-                }
-                else -> Color.Transparent
-            }
-            val resolvedEdgeOutlineColor = when {
-                isDarkOrAmoled -> Color.White.copy(alpha = 0.14f)
-                lightDarkEdgesActive -> Color(0xFF0F172A).copy(alpha = if (isFloatingChrome) 0.22f else 0.18f)
-                else -> Color(0xFF0F172A).copy(alpha = 0.10f)
-            }
             val resolvedEdgeOutlineWidth = 0.7.dp
             val resolvedEdgeOutlineTopBottomStrength = when {
                 isDarkOrAmoled -> 0.35f
@@ -384,6 +514,33 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 else -> 0.25f
             }
             val resolvedFallbackColor = if (isDarkOrAmoled) Color(0xE60E1016) else Color(0xEBF5F7FA)
+
+            val chromaMult = (0.60f + config.vibrancy * 0.48f).coerceIn(0.60f, 1.56f)
+            val lensHeightFrac = (0.12f + config.lensHeight * 0.65f).coerceIn(0.06f, 0.68f)
+            val lensStrength = (config.lensAmount * 1.15f).coerceIn(0f, 1f)
+            val lensDispDp = (config.lensAmount * 84f).coerceIn(0f, 88f).dp
+            val depthVal = if (config.depthEffect) 1f else 0.30f
+            val detailIntensity = if (config.depthEffect) 0.80f else 0f
+            val caStrength = if (!config.chromaticAberration) {
+                0f
+            } else {
+                when {
+                    isMenu || area == LiquidGlassArea.NOTIFICATION_CENTER -> 0.08f
+                    isFloatingChrome -> 0.06f
+                    else -> 0.03f
+                }
+            }
+            val specBase = when {
+                isFloatingChrome || isMenu -> if (isDarkOrAmoled) 0.48f else 0.62f
+                else -> if (isDarkOrAmoled) 0.38f else 0.52f
+            }
+            val resolvedSpecular = (specBase * highlightScale).coerceIn(0f, 1f)
+            val rimBase = when {
+                isMenu -> if (isDarkOrAmoled) 0.72f else 1.0f
+                isCardOrForm -> if (isDarkOrAmoled) 0.48f else 0.85f
+                else -> if (isDarkOrAmoled) 0.68f else 1.0f
+            }
+            val resolvedRimIntensity = (rimBase * highlightScale).coerceIn(0f, 1f)
 
             baseStyle.then {
                 when (val targetShape = shape) {
@@ -399,74 +556,41 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     )
                 }
                 optics {
-                    when {
-                        isMenu -> copy(
-                            depth = OpticalSizeValue.Fixed(1f),
-                            blurRadius = OpticalSizeValue.Fixed(1.5.dp),
-                            refractionStrength = 0.95f,
-                            refractionDisplacement = 62.dp,
-                            refractionProfile = RefractionProfile.Edge(28.dp),
-                            refractionHeightFraction = 0.35f,
-                            refractionFoldStrength = 0f,
-                            refractionDetailIntensity = 0.82f,
-                        )
-                        isCardOrForm -> copy(
-                            depth = OpticalSizeValue.Fixed(1f),
-                            blurRadius = OpticalSizeValue.Fixed(1.25.dp),
-                            refractionStrength = 0.85f,
-                            refractionDisplacement = 56.dp,
-                            refractionProfile = RefractionProfile.Edge(26.dp),
-                            refractionHeightFraction = 0.32f,
-                            refractionFoldStrength = 0f,
-                            refractionDetailIntensity = 0.76f,
-                        )
-                        else -> copy(
-                            depth = OpticalSizeValue.Fixed(1f),
-                            blurRadius = OpticalSizeValue.Fixed(1.0.dp),
-                            refractionStrength = 0.92f,
-                            refractionDisplacement = 60.dp,
-                            refractionProfile = RefractionProfile.Edge(28.dp),
-                            refractionHeightFraction = 0.35f,
-                            refractionFoldStrength = 0f,
-                            refractionDetailIntensity = 0.80f,
-                        )
-                    }
+                    copy(
+                        depth = OpticalSizeValue.Fixed(depthVal),
+                        blurRadius = OpticalSizeValue.Fixed(resolvedBlurDp),
+                        refractionStrength = lensStrength,
+                        refractionDisplacement = lensDispDp,
+                        refractionProfile = RefractionProfile.Edge(if (isCardOrForm) 26.dp else 28.dp),
+                        refractionHeightFraction = lensHeightFrac,
+                        refractionFoldStrength = 0f,
+                        refractionDetailIntensity = detailIntensity,
+                    )
                 }
                 backgroundColor(Color.Transparent)
                 whitePoint(if (isDarkOrAmoled) 0.0f else 0.04f)
                 contrast(0.08f)
-                chromaMultiplier(1.08f)
+                chromaMultiplier(chromaMult)
                 ambientResponse(0.08f)
                 specularExponent(18f)
                 fresnelExponent(2.6f)
                 edgeSoftness(1.dp)
-                chromaticAberrationStrength(
-                    when {
-                        isFloatingChrome -> 0.06f
-                        isMenu -> 0.08f
-                        else -> 0.03f
-                    }
-                )
-                specularIntensity(
-                    when {
-                        isFloatingChrome || isMenu -> if (isDarkOrAmoled) 0.48f else 0.62f
-                        else -> if (isDarkOrAmoled) 0.38f else 0.52f
-                    }
-                )
+                chromaticAberrationStrength(caStrength)
+                specularIntensity(resolvedSpecular)
                 tint(resolvedTint)
                 when {
                     isMenu -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.72f else 1.0f,
+                        intensity = resolvedRimIntensity,
                         width = 1.1.dp,
                         sides = 0.35f
                     )
                     isCardOrForm -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.48f else 0.85f,
+                        intensity = resolvedRimIntensity,
                         width = 0.9.dp,
                         sides = 0.12f
                     )
                     else -> rimHighlight(
-                        intensity = if (isDarkOrAmoled) 0.68f else 1.0f,
+                        intensity = resolvedRimIntensity,
                         width = 1.dp,
                         sides = 0.18f
                     )
