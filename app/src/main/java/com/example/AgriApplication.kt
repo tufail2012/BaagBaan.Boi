@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import android.util.Log
 import com.example.util.SafeFirebase
+import dev.chrisbanes.haze.HazeLogger
 
 class AgriApplication : Application() {
     companion object {
@@ -15,6 +16,9 @@ class AgriApplication : Application() {
     override fun onCreate() {
         com.example.util.CrashReporter.install(this)
         super.onCreate()
+        if (BuildConfig.DEBUG) {
+            HazeLogger.enabled = true
+        }
         instance = this
         Log.d("AgriApplication", "Starting SafeFirebase.init(this)...")
         SafeFirebase.init(this)
