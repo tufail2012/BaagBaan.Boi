@@ -107,6 +107,8 @@ dependencies {
   implementation("dev.chrisbanes.haze:haze-blur-materials:2.2.0")
   implementation("dev.chrisbanes.haze:haze-glass:2.2.0")
   implementation("dev.chrisbanes.haze:haze-glass-material3:2.2.0")
+  implementation(platform("dev.shayxo.liquidglass:liquidglass-bom:1.0.0"))
+  implementation("dev.shayxo.liquidglass:liquidglass")
   implementation(libs.compose.cloudy)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)

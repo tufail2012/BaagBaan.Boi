@@ -82,6 +82,8 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NavIndicatorStyle
+import com.wexpa.liquidglass.GlassTabBar
+import com.wexpa.liquidglass.GlassTabBarStyle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -191,6 +193,77 @@ fun AgriBottomNav(
     }
     val selectedLabelColor = selectedTabColor
     val unselectedColor = if (isDark || isAmoled) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+
+    if (navGlassEnabled && indicatorStyle == NavIndicatorStyle.PILL) {
+        val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
+        val uniformFontWeight = com.example.ui.theme.boostTextWeight(FontWeight.Medium, navVis)
+        val tabBarStyle = remember(isDark, isAmoled) {
+            GlassTabBarStyle.Calm(dark = isDark || isAmoled)
+        }
+        Box(
+            modifier = modifier
+                .windowInsetsPadding(navBarInsets)
+                .padding(horizontal = BAR_GUTTER)
+                .padding(bottom = 2.dp)
+                .fillMaxWidth()
+        ) {
+            GlassTabBar(
+                itemCount = n,
+                selectedIndex = selectedIndex,
+                onSelected = { idx ->
+                    val safeIdx = idx.coerceIn(0, n - 1)
+                    if (safeIdx != currentSelectedIndex) {
+                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    }
+                    onCategorySelected(navItems[safeIdx].serviceCategory)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(15.dp, pillShape, clip = false),
+                style = tabBarStyle,
+                motionEnabled = !skipMotion
+            ) { index, isSelected ->
+                val item = navItems[index]
+                val tint = if (isSelected) selectedTabColor else unselectedColor
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            selected = isSelected
+                        }
+                        .testTag(item.testTag)
+                        .padding(vertical = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = item.title,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    if (showLabels) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = uniformFontWeight,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     val navAnimSpeed = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(
         com.example.ui.theme.DisplayPreferences.MIN_ANIMATION_SPEED,

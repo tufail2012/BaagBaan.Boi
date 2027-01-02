@@ -48,9 +48,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +82,8 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.wexpa.liquidglass.GlassTabBar
+import com.wexpa.liquidglass.GlassTabBarStyle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -360,6 +365,118 @@ internal fun RealGlassPillBar(
         !isMaterialLook &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
     val useGlass = navGlassEnabled && isGlassSupported()
+
+    if (useGlass) {
+        val isDark = isAppInDarkMode()
+        val clampedSelected = selectedIndex.coerceIn(0, itemCount - 1)
+        val pillShape = remember { RoundedCornerShape(percent = 50) }
+        val currentSelectedIndex by rememberUpdatedState(clampedSelected)
+        val currentOnSelect by rememberUpdatedState(onSelect)
+        val currentAllowRetapIndex by rememberUpdatedState(allowRetapIndex)
+        var lastRetapHandledMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+        val tabBarStyle = remember(isDark, isAmoled, barHeight) {
+            GlassTabBarStyle.Calm(dark = isDark || isAmoled).copy(
+                height = barHeight,
+                contentPadding = 4.dp,
+                pillInset = 2.dp
+            )
+        }
+        val retapModifier = if (allowRetapIndex != null) {
+            Modifier.pointerInput(itemCount, isRtl, allowRetapIndex) {
+                val touchSlop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    val targetRetap = currentAllowRetapIndex ?: return@awaitEachGesture
+                    val widthPx = size.width.toFloat()
+                    if (widthPx <= 0f) return@awaitEachGesture
+                    val logicalDownX = if (isRtl) widthPx - down.position.x else down.position.x
+                    val downSlot = ((logicalDownX / widthPx) * itemCount).toInt().coerceIn(0, itemCount - 1)
+                    if (downSlot != targetRetap || currentSelectedIndex != targetRetap) {
+                        return@awaitEachGesture
+                    }
+                    val pointerId = down.id
+                    var isQuickTap = true
+                    while (true) {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        if (!change.pressed) {
+                            if (change.uptimeMillis - down.uptimeMillis > 250L) {
+                                isQuickTap = false
+                            }
+                            break
+                        }
+                        if (abs(change.position.x - down.position.x) > touchSlop ||
+                            abs(change.position.y - down.position.y) > touchSlop
+                        ) {
+                            isQuickTap = false
+                            break
+                        }
+                    }
+                    if (isQuickTap) {
+                        scope.launch {
+                            delay(32L)
+                            val now = android.os.SystemClock.uptimeMillis()
+                            if (now - lastRetapHandledMs > 200L && currentSelectedIndex == targetRetap) {
+                                lastRetapHandledMs = now
+                                if (!suppressDefaultHaptics) {
+                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                }
+                                currentOnSelect(targetRetap)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Modifier
+        }
+
+        Box(modifier = modifier.fillMaxWidth().then(retapModifier)) {
+            GlassTabBar(
+                itemCount = itemCount,
+                selectedIndex = clampedSelected,
+                onSelected = { idx ->
+                    val safeIdx = idx.coerceIn(0, itemCount - 1)
+                    if (safeIdx != currentSelectedIndex) {
+                        if (!suppressDefaultHaptics) {
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        }
+                        currentOnSelect(safeIdx)
+                    } else if (currentAllowRetapIndex == safeIdx) {
+                        lastRetapHandledMs = android.os.SystemClock.uptimeMillis()
+                        if (!suppressDefaultHaptics) {
+                            haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                        }
+                        currentOnSelect(safeIdx)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .shadow(10.dp, pillShape, clip = false),
+                style = tabBarStyle,
+                motionEnabled = !reduceMotion
+            ) { index, isSelected ->
+                val tag = testTags.getOrElse(index) { "pill_tab_$index" }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Tab
+                            selected = index == currentSelectedIndex
+                        }
+                        .testTag(tag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    tabContent(index, isSelected, 1f)
+                }
+            }
+        }
+        return
+    }
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
     if (useGlass && effectiveHazeState == null) {
         logMissingHazeSource("RealGlassPillBar")

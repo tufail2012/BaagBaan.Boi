@@ -437,7 +437,16 @@ class MainActivity : FragmentActivity() {
                             }
                             }
                         }
-                        rootHostContent()
+                        if (realGlassActive) {
+                            com.wexpa.liquidglass.LiquidGlassTheme(
+                                dark = effectiveIsDark || effectiveIsAmoled,
+                                background = rootBgColor
+                            ) {
+                                rootHostContent()
+                            }
+                        } else {
+                            rootHostContent()
+                        }
                     }
                 }
             }
