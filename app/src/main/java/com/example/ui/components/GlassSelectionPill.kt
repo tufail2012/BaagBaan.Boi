@@ -124,6 +124,9 @@ internal fun GlassSelectionPill(
     val canRenderRealGlass = com.example.ui.theme.isRealGlassActive() &&
         isGlassSupported() &&
         hazeState != null
+    if (com.example.ui.theme.isRealGlassActive() && isGlassSupported() && hazeState == null) {
+        logMissingHazeSource("GlassSelectionPill")
+    }
     val lensGlassStyle = remember(shape, isDarkOrAmoled, fillColor) {
         HazeGlassStyle.clear.then {
             this.shape(shape)

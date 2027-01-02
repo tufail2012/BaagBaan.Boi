@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -235,8 +236,7 @@ fun LiquidGlassSegmentedSwitcher(
  *   1. Liquid Glass (NAV_AND_HEADER enabled) rendering via Haze 2.2.0 hazeGlass.
  *   2. Material 3 Soft Blur via material3SoftBlurSurface.
  *   3. Pure Flat solid opaque (#141416 AMOLED / surfaceContainerHigh) + hairline border.
- * - Sibling [tabRow] backdrop records the label row so GlassSelectionPill optically refracts
- *   and magnifies text while travelling, while FlatSelectionPill stays razor-sharp at rest.
+ * - Sibling [tabRow] renders above the track so GlassSelectionPill scales/highlights labels while travelling, while FlatSelectionPill stays razor-sharp at rest.
  * - Horizontal drag consumes every delta (change.consume()) so parent HorizontalPager never steals it.
  */
 @Composable
@@ -360,6 +360,10 @@ internal fun RealGlassPillBar(
         !isMaterialLook &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
     val useGlass = navGlassEnabled && isGlassSupported()
+    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    if (useGlass && effectiveHazeState == null) {
+        logMissingHazeSource("RealGlassPillBar")
+    }
 
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val padDp = 4.dp
@@ -428,39 +432,40 @@ internal fun RealGlassPillBar(
                 scaleY = platterScale
             }
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .then(
-                    when {
-                        useGlass -> Modifier
-                            .clip(pillShape)
-                            .liquidGlassNav(shape = pillShape, allowOverlayGlass = true)
-                        else -> Modifier
-                            .clip(pillShape)
-                            .background(flatTrackBg, pillShape)
-                            .border(0.75.dp, flatTrackBorder, pillShape)
-                    }
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padDp)
-        ) {
-            if (showPill) {
-                if (useGlass) {
-                    GlassSelectionPill(
-                        motion = motion,
-                        fillColor = accentColor,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .pillPlacement(
-                                center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, glassLiftedSize) },
-                            ),
+        CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        when {
+                            useGlass -> Modifier
+                                .clip(pillShape)
+                                .liquidGlassNav(shape = pillShape, allowOverlayGlass = true)
+                            else -> Modifier
+                                .clip(pillShape)
+                                .background(flatTrackBg, pillShape)
+                                .border(0.75.dp, flatTrackBorder, pillShape)
+                        }
                     )
-                } else {
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padDp)
+            ) {
+                if (showPill) {
+                    if (useGlass) {
+                        GlassSelectionPill(
+                            motion = motion,
+                            fillColor = accentColor,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, glassLiftedSize) },
+                                ),
+                        )
+                    } else {
                     FlatSelectionPill(
                         color = accentColor,
                         isGlassMode = false,
@@ -570,6 +575,7 @@ internal fun RealGlassPillBar(
                     }
                 }
             }
+        }
         }
     }
 }

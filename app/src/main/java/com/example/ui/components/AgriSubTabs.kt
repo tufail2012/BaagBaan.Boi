@@ -269,7 +269,7 @@ fun RootstockSubTabs(
         }
     )
 
-    // Hoisted outside RealGlassPillBar so Popup is never composed inside vendoredLayerBackdrop(tabRow).
+    // Hoisted outside RealGlassPillBar so Popup is not clipped or scoped inside the tab bar.
     MorphPopupMenu(
         expanded = genevaMenuExpanded,
         anchorBounds = genevaAnchorBounds,

@@ -513,7 +513,11 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 lightDarkEdgesActive -> 0.35f
                 else -> 0.25f
             }
-            val resolvedFallbackColor = if (isDarkOrAmoled) Color(0xE60E1016) else Color(0xEBF5F7FA)
+            val resolvedFallbackColor = if (isDarkOrAmoled) {
+                Color.Black.copy(alpha = if (isAmoled) 0.12f else 0.10f)
+            } else {
+                Color.White.copy(alpha = 0.10f)
+            }
 
             val chromaMult = (0.60f + config.vibrancy * 0.48f).coerceIn(0.60f, 1.56f)
             val lensHeightFrac = (0.12f + config.lensHeight * 0.65f).coerceIn(0.06f, 0.68f)
@@ -568,9 +572,23 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     )
                 }
                 backgroundColor(Color.Transparent)
-                whitePoint(if (isDarkOrAmoled) 0.0f else 0.04f)
-                contrast(0.08f)
-                chromaMultiplier(chromaMult)
+                whitePoint(
+                    when {
+                        isAmoled -> -0.10f
+                        isDarkOrAmoled -> -0.06f
+                        else -> 0.06f
+                    }
+                )
+                contrast(
+                    when {
+                        isAmoled -> -0.14f
+                        isDarkOrAmoled -> -0.10f
+                        else -> 0.08f
+                    }
+                )
+                chromaMultiplier(
+                    if (isDarkOrAmoled) (chromaMult * 1.12f).coerceIn(0.60f, 1.56f) else chromaMult
+                )
                 ambientResponse(0.08f)
                 specularExponent(18f)
                 fresnelExponent(2.6f)
@@ -600,7 +618,15 @@ internal fun Modifier.opticalFoldLiquidGlass(
                     width = resolvedEdgeOutlineWidth,
                     topAndBottomStrength = resolvedEdgeOutlineTopBottomStrength
                 )
-                edgeShadow(Color.Black.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.10f))
+                edgeShadow(
+                    Color.Black.copy(
+                        alpha = when {
+                            isAmoled -> 0.34f
+                            isDarkOrAmoled -> 0.28f
+                            else -> 0.10f
+                        }
+                    )
+                )
                 fallbackColor(resolvedFallbackColor)
                 if (enablePressedInteraction) {
                     pressed {
@@ -627,6 +653,10 @@ internal fun Modifier.opticalFoldLiquidGlass(
             )
     }
 
+    if (com.example.ui.theme.isRealGlassActive() && activeHazeState == null) {
+        logMissingHazeSource("opticalFoldLiquidGlass($area)")
+    }
+
     val preset = resolveOpticalFoldPreset(
         area = area,
         isMenu = isMenu,
@@ -641,14 +671,22 @@ internal fun Modifier.opticalFoldLiquidGlass(
         GlassStyle.BLUR -> 1.35f
         GlassStyle.TRANSPARENT -> 0.50f
     }
-    val effectiveTintAlpha = (preset.tintAlpha * opacityRatio * styleAlphaFactor).coerceIn(0f, 0.90f)
+    val effectiveTintAlpha = if (com.example.ui.theme.isRealGlassActive() && activeHazeState == null) {
+        0f
+    } else {
+        (preset.tintAlpha * opacityRatio * styleAlphaFactor).coerceIn(0f, 0.12f)
+    }
     val resolvedTintColor = if (config.surfaceTintColor != Color.Unspecified) {
         config.surfaceTintColor
     } else {
         preset.tintColor
     }
 
-    val fallbackColor = resolvedTintColor.copy(alpha = effectiveTintAlpha.coerceIn(0f, 0.90f))
+    val fallbackColor = if (effectiveTintAlpha <= 0f) {
+        Color.Transparent
+    } else {
+        resolvedTintColor.copy(alpha = effectiveTintAlpha.coerceIn(0f, 0.12f))
+    }
     val edgeBorder = if (lightDarkEdgesActive) {
         Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
     } else {

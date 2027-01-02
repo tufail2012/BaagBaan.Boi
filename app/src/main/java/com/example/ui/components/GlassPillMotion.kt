@@ -48,8 +48,6 @@ class GlassPillMotion(
         private set
     var squashScaleY by mutableFloatStateOf(1f)
         private set
-    var glassPresence by mutableFloatStateOf(0f)
-        private set
     var isFlat by mutableStateOf(true)
         private set
     var isDraggingNow by mutableStateOf(false)
@@ -321,7 +319,6 @@ class GlassPillMotion(
         squashScaleX = squashXPos.toFloat().coerceIn(0.88f, 1.22f)
         squashScaleY = squashYPos.toFloat().coerceIn(0.84f, 1.12f)
         deviation = (squashScaleX - 1f)
-        glassPresence = (1 - handover).coerceIn(0.0, 1.0).toFloat()
     }
 
     private fun travelProgress(): Double {

@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -115,9 +116,9 @@ private val navBarInsets: WindowInsets
  * Floating pill bottom navigation bar - a 1:1 port of the reference app's expanded
  * liquid-glass tab bar (GlassNavBar + FloatingTabBar's ExpandedTabs).
  *
- * Glass: [glassBackdrop] must be a vendored LayerBackdrop recorded from the
- * page (see AgriCropMainScreen). When it is null or glass is unsupported the
- * bar falls back to the Haze material with a flat selection pill.
+ * Glass: [hazeState] must be a live [HazeState] wired to the page's [dev.chrisbanes.haze.hazeSource]
+ * layers (see AgriCropMainScreen). When Liquid Glass is off or unsupported the
+ * bar uses Material blur or a flat surface with a flat selection pill.
  *
  * Pill: rests flat under the tabs; while lifted/travelling it is a clear lens
  * ([GlassSelectionPill]) refracting the page, the bar glass and the tab row.
@@ -198,16 +199,6 @@ fun AgriBottomNav(
     val stiffnessScale = (
         com.example.ui.theme.DisplayPreferences.motionStyle.stiffnessMultiplier * navAnimSpeed * navAnimSpeed
     ).coerceAtLeast(0.4f)
-
-    val containerModifier = rememberNavBarContainerModifier(
-        pillShape = pillShape,
-        isMaterialLook = isMaterialLook,
-        isPureFlat = isPureFlat,
-        navGlassEnabled = navGlassEnabled,
-        isDark = isDark,
-        isAmoled = isAmoled,
-        hazeState = hazeState
-    )
 
     // Material 3 Expressive & Pure Flat / AMOLED branches
     val motion = remember { GlassPillMotion(coroutineScope, selectedIndex) }
@@ -325,11 +316,22 @@ fun AgriBottomNav(
             }
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .then(containerModifier)
-            )
+            CompositionLocalProvider(LocalAppGlassHazeState provides hazeState) {
+                val containerModifier = rememberNavBarContainerModifier(
+                    pillShape = pillShape,
+                    isMaterialLook = isMaterialLook,
+                    isPureFlat = isPureFlat,
+                    navGlassEnabled = navGlassEnabled,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    hazeState = hazeState
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(containerModifier)
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -337,16 +339,18 @@ fun AgriBottomNav(
             ) {
                 if (indicatorStyle == NavIndicatorStyle.PILL && showPill) {
                     if (navGlassEnabled) {
-                        GlassSelectionPill(
-                            motion = motion,
-                            fillColor = resolvedAccent,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pillPlacement(
-                                    center = { pillCenterInRow(motion.position) },
-                                    size = { motion.liveSize(restSize, flatLiftedSize) },
-                                ),
-                        )
+                        CompositionLocalProvider(LocalAppGlassHazeState provides hazeState) {
+                            GlassSelectionPill(
+                                motion = motion,
+                                fillColor = resolvedAccent,
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pillPlacement(
+                                        center = { pillCenterInRow(motion.position) },
+                                        size = { motion.liveSize(restSize, flatLiftedSize) },
+                                    ),
+                            )
+                        }
                     } else {
                         FlatSelectionPill(
                             color = resolvedAccent,
@@ -540,15 +544,18 @@ private fun rememberNavBarContainerModifier(
                 val navTintColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
                     alpha = if (isDark) 0.58f else 0.65f
                 )
+                val navBlurStyle = remember(navBgColor, navTintColor) {
+                    HazeBlurStyle {
+                        backgroundColor(navBgColor)
+                        blurRadius(20.dp)
+                        colorEffects(listOf(HazeColorEffect.tint(navTintColor)))
+                        noiseFactor(0.02f)
+                    }
+                }
                 Modifier
                     .hazeBlur(
                         input = HazeInput.Sources(hazeState),
-                        style = HazeBlurStyle {
-                            backgroundColor(navBgColor)
-                            blurRadius(20.dp)
-                            colorEffects(listOf(HazeColorEffect.tint(navTintColor)))
-                            noiseFactor(0.02f)
-                        }
+                        style = navBlurStyle
                     )
                     .border(0.75.dp, navBorderColor, pillShape)
             } else {
